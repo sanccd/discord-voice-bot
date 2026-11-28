@@ -12,6 +12,19 @@ function formatDuration(seconds) {
   return `${secs}s`;
 }
 
+// แบบภาษาไทย เช่น "1 ชม. 24 นาที 5 วินาที"
+function formatDurationThai(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+
+  const parts = [];
+  if (hours > 0) parts.push(`${hours} ชม.`);
+  if (minutes > 0) parts.push(`${minutes} นาที`);
+  if (secs > 0 || parts.length === 0) parts.push(`${secs} วินาที`);
+  return parts.join(" ");
+}
+
 function getStatus(status) {
   switch (status) {
     case "online":
@@ -41,4 +54,10 @@ function nowTimestamp() {
   return `<t:${now}:F> (<t:${now}:R>)`;
 }
 
-module.exports = { formatDuration, getStatus, formatMemberName, nowTimestamp };
+module.exports = {
+  formatDuration,
+  formatDurationThai,
+  getStatus,
+  formatMemberName,
+  nowTimestamp,
+};

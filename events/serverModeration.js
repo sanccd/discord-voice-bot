@@ -1,5 +1,4 @@
 const {
-  EmbedBuilder,
   AuditLogEvent,
   ButtonBuilder,
   ActionRowBuilder,
@@ -7,7 +6,12 @@ const {
   PermissionFlagsBits,
 } = require("discord.js");
 const { findMatchingAuditEntry } = require("../utils/auditLog");
-const { nowTimestamp } = require("../utils/format");
+const {
+  LOG_COLORS,
+  createLogEmbed,
+  mention,
+  relativeTime,
+} = require("../utils/logEmbed");
 
 // ระบบ Log Kick / Ban ออกจาก Server + ปุ่ม Unban
 module.exports = (client, CONFIG) => {
@@ -96,24 +100,27 @@ async function sendServerKickLog(client, CONFIG, member, kickEntry) {
   }
 
   const targetTag = member.user?.tag || member.user?.username || "ไม่ทราบ";
-  const executorTag =
-    kickEntry.executor?.tag || kickEntry.executor?.username || "ไม่ทราบ";
-  const reason = kickEntry.reason || "ไม่ระบุ";
-  const guildName = member.guild?.name || "Unknown Server";
 
-  const embed = new EmbedBuilder()
-    .setTitle("🔨 Server Kick")
-    .setColor(0xef4444)
-    .setThumbnail(member.guild?.iconURL())
-    .addFields(
-      { name: "🌐 Server", value: guildName },
-      { name: "👤 User", value: targetTag, inline: true },
-      { name: "🔨 Kicked By", value: executorTag, inline: true },
-      { name: "📝 Reason", value: reason, inline: true },
-      { name: "⏰ Time", value: nowTimestamp(), inline: true },
+  const embed = createLogEmbed({
+    guild: member.guild,
+    user: member.user,
+    member,
+    color: LOG_COLORS.SERVER_KICK,
+    title: "โดนเตะออกจากเซิร์ฟเวอร์",
+  })
+    .setDescription(
+      `${mention(member.user)} ถูกเตะออกจากเซิร์ฟโดย ${mention(kickEntry.executor)}`,
     )
-    .setFooter({ text: "Voice Tracker" })
-    .setTimestamp();
+    .addFields(
+      { name: "เหตุผล", value: kickEntry.reason || "ไม่ระบุ", inline: true },
+      {
+        name: "เข้าเซิร์ฟเมื่อ",
+        value: member.joinedTimestamp
+          ? relativeTime(member.joinedTimestamp)
+          : "ไม่ทราบ",
+        inline: true,
+      },
+    );
 
   try {
     await logChannel.send({ content: `🔍 ${targetTag}`, embeds: [embed] });
@@ -134,28 +141,31 @@ async function sendServerBanLog(client, CONFIG, ban, banEntry) {
   }
 
   const targetTag = ban.user?.tag || ban.user?.username || "ไม่ทราบ";
-  const executorTag =
-    banEntry?.executor?.tag || banEntry?.executor?.username || "ไม่ทราบ";
   const reason = banEntry?.reason || ban.reason || "ไม่ระบุ";
-  const guildName = ban.guild?.name || "Unknown Server";
 
-  const embed = new EmbedBuilder()
-    .setTitle("🔨 Server Ban")
-    .setColor(0x991b1b)
-    .setThumbnail(ban.guild?.iconURL())
-    .addFields(
-      { name: "🌐 Server", value: guildName },
-      { name: "👤 User", value: targetTag, inline: true },
-      { name: "🔨 Banned By", value: executorTag, inline: true },
-      { name: "📝 Reason", value: reason, inline: true },
-      { name: "⏰ Time", value: nowTimestamp(), inline: true },
+  const embed = createLogEmbed({
+    guild: ban.guild,
+    user: ban.user,
+    color: LOG_COLORS.BAN,
+    title: "แบนออกจากเซิร์ฟเวอร์",
+  })
+    .setDescription(
+      `${mention(ban.user)} ถูกแบนโดย ${mention(banEntry?.executor)}`,
     )
-    .setFooter({ text: "Voice Tracker" })
-    .setTimestamp();
+    .addFields(
+      { name: "เหตุผล", value: reason, inline: true },
+      {
+        name: "สร้างบัญชีเมื่อ",
+        value: ban.user?.createdTimestamp
+          ? relativeTime(ban.user.createdTimestamp)
+          : "ไม่ทราบ",
+        inline: true,
+      },
+    );
 
   const unbanButton = new ButtonBuilder()
     .setCustomId(`server_unban:${ban.guild.id}:${ban.user.id}`)
-    .setLabel("Unban")
+    .setLabel("ปลดแบน")
     .setEmoji("🔓")
     .setStyle(ButtonStyle.Primary);
 
@@ -239,19 +249,9 @@ async function handleServerUnbanButton(interaction) {
         .catch(() => {});
     }
 
-    // อ่านข้อมูลเดิม (User / Reason / Server) จาก embed ของ message นี้เอง ไม่ต้องพึ่ง database
-    const originalEmbed = interaction.message.embeds[0];
-    const targetTag =
-      originalEmbed?.fields?.find((f) => f.name.includes("User"))?.value ||
-      existingBan.user?.tag ||
-      "ไม่ทราบ";
-    const previousReason =
-      originalEmbed?.fields?.find((f) => f.name.includes("Reason"))?.value ||
-      existingBan.reason ||
-      "ไม่ระบุ";
-    const guildName =
-      originalEmbed?.fields?.find((f) => f.name.includes("Server"))?.value ||
-      guild.name;
+    // ข้อมูลคนที่โดนแบนและเหตุผล เอาจาก ban จริงใน Discord (ไม่ต้องพึ่ง database หรือหน้าตา embed เดิม)
+    const bannedUser = existingBan.user;
+    const previousReason = existingBan.reason || "ไม่ระบุ";
 
     try {
       await guild.members.unban(
@@ -265,29 +265,23 @@ async function handleServerUnbanButton(interaction) {
         .catch(() => {});
     }
 
-    const executorNickname = interaction.member?.displayName;
-    const unbannedByTag =
-      executorNickname && executorNickname !== interaction.user.username
-        ? `${executorNickname} (${interaction.user.username})`
-        : interaction.user.tag;
-
-    const unbanEmbed = new EmbedBuilder()
-      .setTitle("✅ Server Unban")
-      .setColor(0x22c55e)
-      .setThumbnail(guild.iconURL())
-      .addFields(
-        { name: "🌐 Server", value: guildName },
-        { name: "👤 User", value: targetTag, inline: true },
-        { name: "👤 Unbanned By", value: unbannedByTag, inline: true },
-        { name: "📝 Previous Reason", value: previousReason, inline: true },
-        { name: "⏰ Time", value: nowTimestamp(), inline: true },
+    const unbanEmbed = createLogEmbed({
+      guild,
+      user: bannedUser,
+      color: LOG_COLORS.UNBAN,
+      title: "ปลดแบนแล้ว",
+    })
+      .setDescription(
+        `${mention(bannedUser, `<@${userId}>`)} ถูกปลดแบนโดย ${mention(interaction.user)}`,
       )
-      .setFooter({ text: "Voice Tracker" })
-      .setTimestamp();
+      .addFields(
+        { name: "เหตุผลที่โดนแบน", value: previousReason, inline: true },
+        { name: "เวลา", value: relativeTime(), inline: true },
+      );
 
     const unbannedButton = new ButtonBuilder()
       .setCustomId(`server_unban:${guildId}:${userId}:done`)
-      .setLabel("Unbanned")
+      .setLabel("ปลดแบนแล้ว")
       .setEmoji("✅")
       .setStyle(ButtonStyle.Success)
       .setDisabled(true);

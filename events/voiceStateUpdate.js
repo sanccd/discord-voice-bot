@@ -1,11 +1,13 @@
-const { EmbedBuilder } = require("discord.js");
 const { saveJoinSession, saveLeaveSession } = require("../database");
 const { findVoiceKickAuditEntry } = require("../services/voiceKickDetector");
+const { formatDurationThai, formatMemberName } = require("../utils/format");
 const {
-  formatDuration,
-  formatMemberName,
-  nowTimestamp,
-} = require("../utils/format");
+  LOG_COLORS,
+  createLogEmbed,
+  mention,
+  relativeTime,
+  humanCount,
+} = require("../utils/logEmbed");
 
 // ระบบ Log ห้อง Voice: เข้า / ออก / ย้ายห้อง / ถูกเตะ
 module.exports = (client, CONFIG) => {
@@ -63,159 +65,149 @@ module.exports = (client, CONFIG) => {
   });
 };
 
-async function sendLeaveLog(client, CONFIG, state, durationSeconds) {
-  const logChannel = await client.channels
-    .fetch(CONFIG.LOG_CHANNEL_ID)
-    .catch(() => null);
+async function fetchLogChannel(client, channelId, label) {
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel) console.log(`⚠️ ${label} log channel not found`);
+  return channel;
+}
 
-  if (!logChannel) {
-    console.log("⚠️ Log channel not found");
-    return;
-  }
-
-  const username = formatMemberName(state.member);
-  const channelName = state.channel?.name || "Unknown";
-  const guildName = state.guild?.name || "Unknown Server";
-
-  const embed = new EmbedBuilder()
-    .setTitle("🔴 Voice Channel Leave")
-    .setColor(0xef4444) // 🔥 แดง soft
-    .setThumbnail(state.guild.iconURL()) // 🔥 รูป server
-    .addFields(
-      { name: "🌐 Server", value: guildName },
-      { name: "👤 User", value: username, inline: true },
-      { name: "📢 Channel", value: channelName, inline: true },
-      {
-        name: "⏱ Duration",
-        value: formatDuration(durationSeconds),
-        inline: true,
-      },
-      {
-        name: "⏰ Left At",
-        value: `<t:${Math.floor(Date.now() / 1000)}:R>`,
-        inline: true,
-      },
-    )
-    .setFooter({ text: "Voice Tracker" })
-    .setTimestamp();
-
-  await logChannel.send({ content: `🔍 ${username}`, embeds: [embed] });
+function channelLabel(channel) {
+  return `🔊 **${channel?.name || "Unknown"}**`;
 }
 
 async function sendJoinLog(client, CONFIG, state) {
-  const logChannel = await client.channels
-    .fetch(CONFIG.LOG_JOIN_CHANNEL_ID)
-    .catch(() => null);
+  const logChannel = await fetchLogChannel(
+    client,
+    CONFIG.LOG_JOIN_CHANNEL_ID,
+    "Join",
+  );
+  if (!logChannel) return;
 
-  if (!logChannel) {
-    console.log("⚠️ Join log channel not found");
-    return;
-  }
+  const user = state.member?.user;
 
-  const username = formatMemberName(state.member);
-  const channelName = state.channel?.name || "Unknown";
-  const guildName = state.guild?.name || "Unknown Server";
-
-  const embed = new EmbedBuilder()
-    .setTitle("🟢 Voice Channel Join")
-    .setColor(0x22c55e) // 🔥 เขียว soft ดูแพง
-    .setThumbnail(state.guild.iconURL()) // 🔥 รูป server
+  const embed = createLogEmbed({
+    guild: state.guild,
+    user,
+    member: state.member,
+    color: LOG_COLORS.JOIN,
+    title: "เข้าห้องเสียง",
+  })
+    .setDescription(`${mention(user)} เข้าห้อง ${channelLabel(state.channel)}`)
     .addFields(
-      { name: "🌐 Server", value: guildName },
-      { name: "👤 User", value: username, inline: true },
-      { name: "📢 Channel", value: channelName, inline: true },
-      { name: "⏰ Time", value: nowTimestamp(), inline: true },
-    )
-    .setFooter({ text: "Voice Tracker" })
-    .setTimestamp();
+      {
+        name: "ในห้องตอนนี้",
+        value: `${humanCount(state.channel)} คน`,
+        inline: true,
+      },
+      { name: "เวลา", value: relativeTime(), inline: true },
+    );
 
-  await logChannel.send({ content: `🔍 ${username}`, embeds: [embed] });
+  await logChannel.send({
+    content: `🔍 ${formatMemberName(state.member)}`,
+    embeds: [embed],
+  });
+}
+
+async function sendLeaveLog(client, CONFIG, state, durationSeconds) {
+  const logChannel = await fetchLogChannel(
+    client,
+    CONFIG.LOG_CHANNEL_ID,
+    "Leave",
+  );
+  if (!logChannel) return;
+
+  const user = state.member?.user;
+
+  const embed = createLogEmbed({
+    guild: state.guild,
+    user,
+    member: state.member,
+    color: LOG_COLORS.LEAVE,
+    title: "ออกจากห้องเสียง",
+  })
+    .setDescription(`${mention(user)} ออกจาก ${channelLabel(state.channel)}`)
+    .addFields(
+      {
+        name: "อยู่ในห้อง",
+        value: formatDurationThai(durationSeconds),
+        inline: true,
+      },
+      {
+        name: "เหลือในห้อง",
+        value: `${humanCount(state.channel)} คน`,
+        inline: true,
+      },
+    );
+
+  await logChannel.send({
+    content: `🔍 ${formatMemberName(state.member)}`,
+    embeds: [embed],
+  });
 }
 
 async function sendMoveLog(client, CONFIG, oldState, newState) {
-  const logChannel = await client.channels
-    .fetch(CONFIG.LOG_MOVE_CHANNEL_ID)
-    .catch(() => null);
+  const logChannel = await fetchLogChannel(
+    client,
+    CONFIG.LOG_MOVE_CHANNEL_ID,
+    "Move",
+  );
+  if (!logChannel) return;
 
-  if (!logChannel) {
-    console.log("⚠️ Move log channel not found");
-    return;
-  }
+  const user = newState.member?.user;
 
-  const username = formatMemberName(newState.member);
-  const fromChannelName = oldState.channel?.name || "Unknown";
-  const toChannelName = newState.channel?.name || "Unknown";
-  const guildName = newState.guild?.name || "Unknown Server";
-
-  const embed = new EmbedBuilder()
-    .setTitle("🔄 Voice Channel Move")
-    .setColor(0xfacc15) // 🔥 เหลือง soft
-    .setThumbnail(newState.guild.iconURL())
-    .addFields(
-      { name: "🌐 Server", value: guildName },
-      { name: "👤 User", value: username, inline: true },
-      { name: "📤 From", value: fromChannelName, inline: true },
-      { name: "📥 To", value: toChannelName, inline: true },
-      { name: "⏰ Time", value: nowTimestamp(), inline: true },
+  const embed = createLogEmbed({
+    guild: newState.guild,
+    user,
+    member: newState.member,
+    color: LOG_COLORS.MOVE,
+    title: "ย้ายห้องเสียง",
+  })
+    .setDescription(
+      `${mention(user)} ย้ายจาก ${channelLabel(oldState.channel)} → ${channelLabel(newState.channel)}`,
     )
-    .setFooter({ text: "Voice Tracker" })
-    .setTimestamp();
+    .addFields(
+      {
+        name: "ในห้องใหม่",
+        value: `${humanCount(newState.channel)} คน`,
+        inline: true,
+      },
+      { name: "เวลา", value: relativeTime(), inline: true },
+    );
 
-  await logChannel.send({ content: `🔍 ${username}`, embeds: [embed] });
+  await logChannel.send({
+    content: `🔍 ${formatMemberName(newState.member)}`,
+    embeds: [embed],
+  });
 }
 
 async function sendVoiceKickLog(client, CONFIG, oldState, kickEntry) {
-  const logChannel = await client.channels
-    .fetch(CONFIG.LOG_VOICE_KICK_CHANNEL_ID)
-    .catch(() => null);
+  const logChannel = await fetchLogChannel(
+    client,
+    CONFIG.LOG_VOICE_KICK_CHANNEL_ID,
+    "Voice kick",
+  );
+  if (!logChannel) return;
 
-  if (!logChannel) {
-    console.log("⚠️ Voice kick log channel not found");
-    return;
-  }
+  const user = oldState.member?.user;
+  const executor = kickEntry.executor;
 
-  const targetName = formatMemberName(oldState.member, "ไม่ทราบ");
-
-  let executorName = "ไม่ทราบ";
-
-  try {
-    const executor = kickEntry.executor;
-
-    if (executor) {
-      const executorMember = await oldState.guild.members
-        .fetch(executor.id)
-        .catch(() => null);
-
-      const execNickname = executorMember?.displayName;
-      const execUsernameRaw = executor.username;
-
-      executorName =
-        execNickname && execNickname !== execUsernameRaw
-          ? `${execNickname} (${execUsernameRaw})`
-          : execUsernameRaw || "ไม่ทราบ";
-    }
-  } catch (error) {
-    console.error("⚠️ Error resolving voice kick executor:", error.message);
-  }
-
-  const reason = kickEntry.reason || "ไม่ระบุ";
-  const channelName = oldState.channel?.name || "Unknown";
-  const guildName = oldState.guild?.name || "Unknown Server";
-
-  const embed = new EmbedBuilder()
-    .setTitle("🔊 Voice Kick")
-    .setColor(0xf97316) // 🔥 ส้ม soft
-    .setThumbnail(oldState.guild.iconURL())
-    .addFields(
-      { name: "🌐 Server", value: guildName },
-      { name: "👤 ผู้ถูกเตะ", value: targetName, inline: true },
-      { name: "🛡️ ผู้ดำเนินการ", value: executorName, inline: true },
-      { name: "📢 ห้อง", value: channelName, inline: true },
-      { name: "📝 Reason", value: reason, inline: true },
-      { name: "⏰ Time", value: nowTimestamp(), inline: true },
+  const embed = createLogEmbed({
+    guild: oldState.guild,
+    user,
+    member: oldState.member,
+    color: LOG_COLORS.VOICE_KICK,
+    title: "โดนเตะออกจากห้องเสียง",
+  })
+    .setDescription(
+      `${mention(user)} ถูกเตะออกจาก ${channelLabel(oldState.channel)} โดย ${mention(executor)}`,
     )
-    .setFooter({ text: "Voice Tracker" })
-    .setTimestamp();
+    .addFields(
+      { name: "เหตุผล", value: kickEntry.reason || "ไม่ระบุ", inline: true },
+      { name: "เวลา", value: relativeTime(), inline: true },
+    );
 
-  await logChannel.send({ content: `🔍 ${targetName}`, embeds: [embed] });
+  await logChannel.send({
+    content: `🔍 ${formatMemberName(oldState.member, "ไม่ทราบ")}`,
+    embeds: [embed],
+  });
 }

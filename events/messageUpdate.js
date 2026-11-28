@@ -1,4 +1,10 @@
-const { EmbedBuilder } = require("discord.js");
+const {
+  LOG_COLORS,
+  createLogEmbed,
+  mention,
+  relativeTime,
+  truncate,
+} = require("../utils/logEmbed");
 
 module.exports = (client, CONFIG) => {
   client.on("messageUpdate", async (oldMessage, newMessage) => {
@@ -29,56 +35,26 @@ module.exports = (client, CONFIG) => {
       const link = `https://discord.com/channels/${oldMessage.guild.id}/${oldMessage.channel.id}/${oldMessage.id}`;
 
       // 🎨 embed
-      const embed = new EmbedBuilder()
-        .setTitle("✏️ Message Edited")
-        .setColor(0xffcc00)
-        .setThumbnail(oldMessage.author.displayAvatarURL())
-        .addFields(
-          {
-            name: "👤 User",
-            value: oldMessage.author.tag,
-            inline: true,
-          },
-          {
-            name: "📢 Channel",
-            value: `<#${oldMessage.channel.id}>`,
-            inline: true,
-          },
-
-          {
-            name: "📨 Sent At",
-            value: `<t:${Math.floor(oldMessage.createdTimestamp / 1000)}:F>`,
-            inline: true,
-          },
-          {
-            name: "✏️ Edited At",
-            value: `<t:${Math.floor(Date.now() / 1000)}:F>`,
-            inline: true,
-          },
-
-          {
-            name: "⏱️ Edited",
-            value: `<t:${Math.floor(Date.now() / 1000)}:R>`,
-            inline: true,
-          },
-
-          {
-            name: "📝 Before",
-            value: oldMessage.content.slice(0, 1000),
-          },
-          {
-            name: "📝 After",
-            value: newMessage.content.slice(0, 1000),
-          },
-          {
-            name: "🔗 Jump",
-            value: `[คลิกดูข้อความ](${link})`,
-          },
+      const embed = createLogEmbed({
+        guild: oldMessage.guild,
+        user: oldMessage.author,
+        member: newMessage.member ?? oldMessage.member,
+        color: LOG_COLORS.EDIT,
+        title: "แก้ข้อความ",
+      })
+        .setDescription(
+          `${mention(oldMessage.author)} แก้ข้อความใน <#${oldMessage.channel.id}> · [ไปที่ข้อความ](${link})`,
         )
-        .setFooter({
-          text: `User ID: ${oldMessage.author.id}`,
-        })
-        .setTimestamp();
+        .addFields(
+          { name: "ก่อนแก้", value: truncate(oldMessage.content) },
+          { name: "หลังแก้", value: truncate(newMessage.content) },
+          {
+            name: "ส่งเมื่อ",
+            value: relativeTime(oldMessage.createdTimestamp),
+            inline: true,
+          },
+          { name: "แก้เมื่อ", value: relativeTime(), inline: true },
+        );
 
       await logChannel.send({
         content: `🔍 ${oldMessage.author.tag}`,

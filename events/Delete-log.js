@@ -1,4 +1,10 @@
-const { EmbedBuilder } = require("discord.js");
+const {
+  LOG_COLORS,
+  createLogEmbed,
+  mention,
+  relativeTime,
+  truncate,
+} = require("../utils/logEmbed");
 
 module.exports = (client, CONFIG) => {
   client.on("messageDelete", async (message) => {
@@ -9,7 +15,7 @@ module.exports = (client, CONFIG) => {
         .fetch(CONFIG.LOG_DELETE_CHANNEL_ID)
         .catch(() => null);
 
-      let deletedBy = "Unknown";
+      let deleter = null; // null = เจ้าของข้อความลบเอง
 
       try {
         const fetchedLogs = await message.guild.fetchAuditLogs({
@@ -24,10 +30,8 @@ module.exports = (client, CONFIG) => {
           );
         });
 
-        if (deletionLog) {
-          deletedBy = deletionLog.executor?.tag || "Unknown";
-        } else {
-          deletedBy = message.author?.tag || "Unknown (self delete)";
+        if (deletionLog?.executor) {
+          deleter = deletionLog.executor;
         }
       } catch (err) {
         console.log("⚠️ Cannot fetch audit logs");
@@ -48,43 +52,32 @@ module.exports = (client, CONFIG) => {
         ? message.attachments.map((a) => a.url).join("\n")
         : "";
 
-      const link = `https://discord.com/channels/${message.guild.id}/${message.channel.id}/${message.id}`;
+      const who = deleter
+        ? `ถูกลบโดย ${mention(deleter)}`
+        : "ถูกลบโดยเจ้าของเอง";
 
-      const embed = new EmbedBuilder()
-        .setTitle("🗑️ Message Deleted")
-        .setColor(0xff0000)
-        .addFields(
-          {
-            name: "👤 User",
-            value: message.author?.tag || "Unknown",
-            inline: true,
-          },
-          {
-            name: "🗑️ Deleted By",
-            value: deletedBy,
-            inline: true,
-          },
-          {
-            name: "📢 Channel",
-            value: `<#${message.channel.id}>`,
-            inline: true,
-          },
-          {
-            name: "📝 Content",
-            value: content.slice(0, 1000),
-          },
-          {
-            name: "🔗 Jump",
-            value: `[คลิกดูข้อความ](${link})`,
-          },
+      const embed = createLogEmbed({
+        guild: message.guild,
+        user: message.author,
+        member: message.member,
+        color: LOG_COLORS.DELETE,
+        title: "ลบข้อความ",
+      })
+        .setDescription(
+          `ข้อความของ ${mention(message.author)} ใน <#${message.channel.id}> ${who}`,
         )
-        .setTimestamp();
+        .addFields(
+          { name: "ข้อความ", value: truncate(content) },
+          {
+            name: "ส่งเมื่อ",
+            value: relativeTime(message.createdTimestamp),
+            inline: true,
+          },
+          { name: "ลบเมื่อ", value: relativeTime(), inline: true },
+        );
 
       if (attachments) {
-        embed.addFields({
-          name: "📎 Attachments",
-          value: attachments,
-        });
+        embed.addFields({ name: "ไฟล์แนบ", value: truncate(attachments) });
       }
 
       await logChannel.send({
