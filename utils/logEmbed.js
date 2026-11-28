@@ -11,6 +11,7 @@ const LOG_COLORS = {
   UNBAN: 0x22c55e, // เขียว
   DELETE: 0xef4444, // แดง
   EDIT: 0x3b82f6, // ฟ้า
+  POKE: 0x8b5cf6, // ม่วง
 };
 
 // "ชื่อเล่น · username" สำหรับบรรทัดบนสุดของกล่อง

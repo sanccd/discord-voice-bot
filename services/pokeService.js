@@ -14,6 +14,12 @@ const {
   removePokeUser,
   getPokeUsers,
 } = require("./pokePermissions");
+const {
+  LOG_COLORS,
+  createLogEmbed,
+  mention,
+  relativeTime,
+} = require("../utils/logEmbed");
 
 const POKE_REPEAT_DELAY_MS = 1000;
 const OWNER_COOLDOWN_MS = 1000;
@@ -40,41 +46,25 @@ async function sendPokeLog({ interaction, target, messageText, count }) {
       return;
     }
 
-    const sentAt = Math.floor(Date.now() / 1000);
-    const embed = new EmbedBuilder()
-      .setTitle("🔔 Poke Sent")
-      .setColor(0x5865f2)
-      .addFields(
-        {
-          name: "👤 From",
-          value: truncateEmbedField(interaction.user.username),
-          inline: false,
-        },
-        {
-          name: "🎯 To",
-          value: truncateEmbedField(target.username),
-          inline: false,
-        },
-        {
-          name: "💬 Message",
-          value: truncateEmbedField(messageText),
-          inline: false,
-        },
-        {
-          name: "🔔 Count",
-          value: `×${count}`,
-          inline: true,
-        },
-        {
-          name: "⏰ Time",
-          value: `<t:${sentAt}:F>`,
-          inline: true,
-        },
+    const embed = createLogEmbed({
+      guild: interaction.guild,
+      user: interaction.user,
+      member: interaction.member,
+      color: LOG_COLORS.POKE,
+      title: "ส่ง Poke",
+    })
+      .setDescription(
+        `${mention(interaction.user)} สะกิด ${mention(target)} **×${count}**`,
       )
-      .setFooter({ text: "Sentinel • Poke Log" })
-      .setTimestamp();
+      .addFields(
+        { name: "ข้อความ", value: truncateEmbedField(messageText) },
+        { name: "เวลา", value: relativeTime(), inline: true },
+      );
 
-    await logChannel.send({ embeds: [embed] });
+    await logChannel.send({
+      content: `🔍 ${interaction.user.username} → ${target.username}`,
+      embeds: [embed],
+    });
   } catch (error) {
     console.error("⚠️ Cannot send Poke log:", error.message);
   }
@@ -171,6 +161,34 @@ async function handlePokeModal(interaction) {
   });
 }
 
+// กล่อง DM ที่คนโดน Poke ได้รับ
+function buildPokeDmEmbed(interaction, messageText, index, count) {
+  const sender = interaction.user;
+  const senderName = interaction.member?.displayName || sender.globalName || sender.username;
+  const guild = interaction.guild;
+
+  const embed = new EmbedBuilder()
+    .setColor(LOG_COLORS.POKE)
+    .setAuthor({
+      name: senderName !== sender.username ? `${senderName} · ${sender.username}` : sender.username,
+      iconURL: sender.displayAvatarURL(),
+    })
+    .setTitle("🔔 มีคนสะกิดคุณ!")
+    .setDescription(
+      messageText === "ไม่มีข้อความ" ? "*ไม่มีข้อความ*" : `>>> ${messageText}`,
+    )
+    .setThumbnail(guild?.iconURL() ?? null)
+    .setFooter({
+      text: [guild?.name || "Poke", count > 1 ? `ครั้งที่ ${index}/${count}` : null]
+        .filter(Boolean)
+        .join(" · "),
+      iconURL: guild?.iconURL() ?? undefined,
+    })
+    .setTimestamp();
+
+  return embed;
+}
+
 function getRemainingCooldown(userId, cooldownMs) {
   const lastPokeAt = pokeCooldowns.get(userId);
   if (!lastPokeAt) return 0;
@@ -222,30 +240,9 @@ async function sendPoke(interaction, targetId, message, count) {
     const messageText = truncateEmbedField(message || "ไม่มีข้อความ");
 
     for (let index = 0; index < count; index++) {
-      const embed = new EmbedBuilder()
-        .setTitle("🔔 Sentinel Poke")
-        .setColor(0x5865f2)
-        .addFields(
-          {
-            name: "👤 From",
-            value: truncateEmbedField(interaction.user.username),
-            inline: false,
-          },
-          {
-            name: "💬 Message",
-            value: messageText,
-            inline: false,
-          },
-          {
-            name: "🔔 Poke",
-            value: `×${count}`,
-            inline: true,
-          },
-        )
-        .setFooter({ text: "Sentinel • Poke System" })
-        .setTimestamp();
-
-      await target.send({ embeds: [embed] });
+      await target.send({
+        embeds: [buildPokeDmEmbed(interaction, messageText, index + 1, count)],
+      });
 
       if (index < count - 1) {
         await new Promise((resolve) =>

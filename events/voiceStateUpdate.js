@@ -45,7 +45,7 @@ module.exports = (client, CONFIG) => {
       if (kickEntry) {
         console.log("🔊 VOICE KICK");
         await sendVoiceKickLog(client, CONFIG, oldState, kickEntry);
-      } else if (durationSeconds) {
+      } else {
         await sendLeaveLog(client, CONFIG, oldState, durationSeconds);
       }
     }
@@ -129,7 +129,11 @@ async function sendLeaveLog(client, CONFIG, state, durationSeconds) {
     .addFields(
       {
         name: "อยู่ในห้อง",
-        value: formatDurationThai(durationSeconds),
+        // null = ไม่รู้ว่าเข้ามาตอนไหน
+        value:
+          durationSeconds == null
+            ? "ไม่ทราบ"
+            : formatDurationThai(durationSeconds),
         inline: true,
       },
       {

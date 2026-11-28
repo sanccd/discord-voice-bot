@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const axios = require("axios");
 const { EmbedBuilder } = require("discord.js");
+const { getState, setState } = require("../database");
 
 const API_KEY = process.env.PUBG_API_KEY;
 const PLAYER_NAME = process.env.PUBG_PLAYER_NAME;
@@ -19,36 +20,32 @@ const mapNames = {
   Neon_Main: "Rondo",
 };
 
-const mapImages = {
-  Erangel:
-    "https://media.discordapp.net/attachments/1502958353716875305/1502970783759208529/Erangelpubg.png?ex=6a01a61e&is=6a00549e&hm=2823e9e82754a192afeb680245517403a498962bf86ca1757c16c35589f329af&=&format=webp&quality=lossless&width=1521&height=856",
+// รูปแมพจากคลังรูปทางการของ PUBG (github.com/pubg/api-assets) — ลิงก์ถาวร ไม่หมดอายุ
+const MAP_IMAGE_BASE =
+  "https://raw.githubusercontent.com/pubg/api-assets/master/Assets/Maps";
 
-  Miramar:
-    "https://media.discordapp.net/attachments/1502958353716875305/1502970783188914326/Miramarpubg.png?ex=6a01a61e&is=6a00549e&hm=d6701672deb563845eb1d4cc6e63a294c65207896320fa0d5760c56db2879b4a&=&format=webp&quality=lossless&width=1521&height=856",
+const mapImages = Object.fromEntries(
+  Object.values(mapNames).map((name) => [
+    name,
+    `${MAP_IMAGE_BASE}/${name}_Main_No_Text_Low_Res.png`,
+  ]),
+);
 
-  Sanhok:
-    "https://media.discordapp.net/attachments/1502958353716875305/1502970782391734282/Sanhokpubg.png?ex=6a01a61e&is=6a00549e&hm=20bd67e2df330d286faaf6dadb874ab11a97c0e70f7eaf9410d6acec0c5e47ec&=&format=webp&quality=lossless&width=1521&height=856",
+// แมตช์ล่าสุดที่เช็กไปแล้ว เก็บใน database เพื่อไม่ให้รีสตาร์ทแล้วโพสต์ซ้ำ
+const LAST_MATCH_KEY = "pubg_last_match_id";
 
-  Vikendi:
-    "https://media.discordapp.net/attachments/1502958353716875305/1502970781892874381/Vikendipubg.png?ex=6a01a61e&is=6a00549e&hm=9c88c0942b5e3a9165142875285cb107d71826ab5a4468fa1accffb8929d2928&=&format=webp&quality=lossless&width=1521&height=856",
+function markMatchChecked(matchId) {
+  setState(LAST_MATCH_KEY, matchId);
+}
 
-  Karakin:
-    "https://media.discordapp.net/attachments/1502958353716875305/1502970781431365632/Karakinpubg.png?ex=6a01a61e&is=6a00549e&hm=045d18b08dc44eb48c6e4577bc7933f8e7a1f7d8e9c6cbe6b532b0ec29fd5c5a&=&format=webp&quality=lossless&width=1521&height=856",
-
-  Paramo:
-    "https://media.discordapp.net/attachments/1502958353716875305/1502970780978385076/Paramopubg.png?ex=6a01a61e&is=6a00549e&hm=0c8753d5119572a37a3575125061a6a3ea80d3aa03116555b041f4e9b2123f03&=&format=webp&quality=lossless&width=1521&height=856",
-
-  Taego:
-    "https://media.discordapp.net/attachments/1502958353716875305/1502970780449898506/Taegopubg.png?ex=6a01a61d&is=6a00549d&hm=9cc183c01aacf939e28a23b273cc4e48bc44e4213c7e2173efd17a4f0e593f40&=&format=webp&quality=lossless&width=1521&height=856",
-
-  Deston:
-    "https://cdn.discordapp.com/attachments/1502958353716875305/1502971878334267562/Deston.png?ex=6a01a723&is=6a0055a3&hm=e43abb88a32f7f2466d70b50a4ed6d1694f9b9b5a21f1564bfc5287df039763a&",
-
-  Rondo:
-    "https://media.discordapp.net/attachments/1502958353716875305/1502970779866763395/Rondopubg.png?ex=6a01a61d&is=6a00549d&hm=c6e38352a9fa80f6e07378cd6b3aee4e030ae5cfc173c8fad9dd04ff9c7e8749&=&format=webp&quality=lossless&width=1521&height=856",
-};
-
-let lastMatchId = null;
+// "squad-fpp" → "Squad FPP", ถ้าลงคนเดียวในโหมดทีม → "Solo Squad FPP"
+function formatMode(mode, teamSize) {
+  const words = mode
+    .split("-")
+    .map((w) => (w === "fpp" || w === "tpp" ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)));
+  const isTeamMode = mode.includes("duo") || mode.includes("squad");
+  return isTeamMode && teamSize === 1 ? `Solo ${words.join(" ")}` : words.join(" ");
+}
 
 async function testPUBG(client) {
   try {
@@ -79,7 +76,7 @@ async function testPUBG(client) {
     }
 
     console.log("🎮 Latest Match ID:", latestMatch.id);
-    if (lastMatchId === latestMatch.id) {
+    if (getState(LAST_MATCH_KEY) === latestMatch.id) {
       console.log("⚠️ Match already sent");
       return;
     }
@@ -134,6 +131,7 @@ async function testPUBG(client) {
     const stats = me.attributes.stats;
     if (stats.winPlace > 3) {
       console.log("❌ Not Top 3");
+      markMatchChecked(latestMatch.id); // ไม่ต้องดึงรายละเอียดแมตช์นี้ซ้ำทุกนาที
       return;
     }
 
@@ -213,14 +211,16 @@ async function testPUBG(client) {
 
     console.log("================================");
 
-    // 👥 team text
-    const teamText = teamPlayers
+    // 👥 รายชื่อทีม (เรียงตามดาเมจ, MVP มี 🔥)
+    const teamText = [...teamPlayers]
+      .sort((a, b) => b.attributes.stats.damageDealt - a.attributes.stats.damageDealt)
       .map((player) => {
         const s = player.attributes.stats;
+        const line = `${s.kills} ฆ่า · ${Math.round(s.damageDealt)} ดาเมจ`;
 
         return s.name === mvpStats.name
-          ? `• **${s.name}** — ${s.kills}K / ${Math.round(s.damageDealt)} DMG 🔥`
-          : `• ${s.name} — ${s.kills}K / ${Math.round(s.damageDealt)} DMG`;
+          ? `🔥 **${s.name}** — ${line} · MVP`
+          : `▫️ ${s.name} — ${line}`;
       })
       .join("\n");
 
@@ -231,46 +231,42 @@ async function testPUBG(client) {
     );
 
     // 🎨 embed
+    const RANK_STYLE = {
+      1: { color: 0xfacc15, title: "🐔 Winner Winner Chicken Dinner!" },
+      2: { color: 0xcbd5e1, title: "🥈 จบอันดับ 2" },
+      3: { color: 0xd97706, title: "🥉 จบอันดับ 3" },
+    };
+    const rankStyle = RANK_STYLE[stats.winPlace];
+
     const embed = new EmbedBuilder()
-      .setTitle("🏆 PUBG MATCH RESULT")
-      .setColor(
-        stats.winPlace === 1
-          ? 0xffd700
-          : stats.winPlace === 2
-            ? 0xc0c0c0
-            : 0xcd7f32,
-      )
-      .setThumbnail(mapImages[mapName])
+      .setColor(rankStyle.color)
+      .setAuthor({ name: `PUBG · ${stats.name}` })
+      .setTitle(rankStyle.title)
       .setDescription(
-        stats.winPlace === 1
-          ? `🐔 **WINNER WINNER CHICKEN DINNER!**\n\n🗺️ ${mapName}\n🎮 ${mode}\n🥇 Rank #1\n💀 Team Kills: ${totalKills}`
-          : `🗺️ ${mapName}\n🎮 ${mode}\n🏅 Rank #${stats.winPlace}\n💀 Team Kills: ${totalKills}`,
+        `🗺️ **${mapName}** · 🎮 ${formatMode(mode, teamSize)} · เล่นเมื่อ <t:${Math.floor(matchDate.getTime() / 1000)}:R>\n` +
+          `💀 ทีมฆ่ารวม **${totalKills}** คน`,
       )
       .addFields(
+        { name: "ฆ่า", value: `${stats.kills}`, inline: true },
+        { name: "ช่วยฆ่า", value: `${stats.assists}`, inline: true },
         {
-          name: "🎯 Combat",
-          value:
-            `Kills: ${stats.kills}\n` +
-            `Assists: ${stats.assists}\n` +
-            `Damage: ${Math.round(stats.damageDealt)}\n` +
-            `Survival: ${Math.floor(stats.timeSurvived / 60)}m`,
+          name: "ดาเมจ",
+          value: `${Math.round(stats.damageDealt)}`,
           inline: true,
         },
         {
-          name: "👥 Team",
-          value: teamText || "No Team",
-        },
-        {
-          name: "🔥 MVP",
-          value:
-            `${mvpStats.name}\n` + `${Math.round(mvpStats.damageDealt)} DMG`,
+          name: "รอดชีวิต",
+          value: `${Math.floor(stats.timeSurvived / 60)} นาที`,
           inline: true,
         },
+        { name: "อันดับ", value: `#${stats.winPlace}`, inline: true },
+        { name: "​", value: "​", inline: true },
+        { name: "ทีม", value: teamText || "เล่นคนเดียว" },
       )
-      .setFooter({
-        text: `${thaiDate} • ${thaiTime}`,
-      })
-      .setTimestamp();
+      .setFooter({ text: "PUBG Tracker" })
+      .setTimestamp(matchDate);
+
+    if (mapImages[mapName]) embed.setImage(mapImages[mapName]);
 
     // 📢 send discord
     const channel = await client.channels.fetch(CHANNEL_ID).catch(() => null);
@@ -284,7 +280,7 @@ async function testPUBG(client) {
       embeds: [embed],
     });
 
-    lastMatchId = latestMatch.id;
+    markMatchChecked(latestMatch.id);
     console.log("✅ PUBG SENT TO DISCORD");
   } catch (err) {
     console.log("❌ PUBG API Error");

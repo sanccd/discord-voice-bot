@@ -6,6 +6,10 @@ const {
 } = require("../commands/poke");
 const { initVoiceKickBaseline } = require("../services/voiceKickDetector");
 const testPUBG = require("../services/pubgTracker");
+const { resyncVoiceSessions } = require("../database");
+const {
+  initMessageDeleteBaseline,
+} = require("../services/messageDeleteDetector");
 
 // คำสั่งทั้งหมดของบอท — เพิ่มคำสั่งใหม่ที่นี่
 const ALL_COMMANDS = [
@@ -41,9 +45,24 @@ module.exports = (client) => {
       }
     });
 
+    // ⏱️ เริ่มนับเวลาใหม่ให้คนที่อยู่ในห้อง voice ตอนบอทเปิด (คนที่เข้ามาตอนบอทปิดอยู่จะได้มี log ตอนออก)
+    const inVoice = [];
+    guilds.forEach((guild) => {
+      guild.voiceStates.cache.forEach((state) => {
+        if (state.channelId && !state.member?.user?.bot) {
+          inVoice.push({ userId: state.id, guildId: guild.id });
+        }
+      });
+    });
+    const abandoned = resyncVoiceSessions(inVoice);
+    console.log(
+      `⏱️ Voice sessions resynced: ${inVoice.length} in voice, ${abandoned} stale closed`,
+    );
+
     // 🔊 ตั้ง baseline ของ MEMBER_DISCONNECT audit log ก่อนเริ่มตรวจจับ Voice Kick
     guilds.forEach((guild) => {
       initVoiceKickBaseline(guild);
+      initMessageDeleteBaseline(guild); // 🗑️ เหมือนกัน สำหรับดูว่าใครลบข้อความ
     });
 
     // 🔥 PUBG Tracker

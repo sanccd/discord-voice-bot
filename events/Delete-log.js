@@ -5,6 +5,7 @@ const {
   relativeTime,
   truncate,
 } = require("../utils/logEmbed");
+const { findMessageDeleter } = require("../services/messageDeleteDetector");
 
 module.exports = (client, CONFIG) => {
   client.on("messageDelete", async (message) => {
@@ -15,27 +16,8 @@ module.exports = (client, CONFIG) => {
         .fetch(CONFIG.LOG_DELETE_CHANNEL_ID)
         .catch(() => null);
 
-      let deleter = null; // null = เจ้าของข้อความลบเอง
-
-      try {
-        const fetchedLogs = await message.guild.fetchAuditLogs({
-          limit: 5,
-          type: 72,
-        });
-
-        const deletionLog = fetchedLogs.entries.find((entry) => {
-          return (
-            entry.target?.id === message.author?.id &&
-            Date.now() - entry.createdTimestamp < 5000
-          );
-        });
-
-        if (deletionLog?.executor) {
-          deleter = deletionLog.executor;
-        }
-      } catch (err) {
-        console.log("⚠️ Cannot fetch audit logs");
-      }
+      // null = เจ้าของข้อความลบเอง
+      const deleter = await findMessageDeleter(message);
 
       if (!logChannel) {
         console.log("⚠️ Delete log channel not found");

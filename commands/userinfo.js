@@ -1,5 +1,4 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
-const { getStatus } = require("../utils/format");
 
 // /userinfo — ดูข้อมูล user
 const data = new SlashCommandBuilder()
@@ -16,11 +15,7 @@ async function execute(interaction) {
     .addFields(
       { name: "👤 Username", value: member.user.tag, inline: true },
       { name: "🆔 ID", value: member.user.id, inline: true },
-      {
-        name: "🟢 Status",
-        value: getStatus(member.presence?.status),
-        inline: true,
-      },
+      // ไม่มีช่องสถานะออนไลน์: ต้องเปิด Presence Intent (privileged) ถึงจะรู้ได้ ไม่งั้นขึ้น Offline ตลอด
       {
         name: "🎭 Roles",
         value:
