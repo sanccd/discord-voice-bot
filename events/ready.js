@@ -75,11 +75,19 @@ module.exports = (client) => {
     // 🎯 Valorant Tracker (ทำงานเมื่อใส่ VALORANT_API_KEY ใน .env แล้ว)
     if (isValorantEnabled()) {
       // เช็กแมตช์ใหม่ก่อน แล้วค่อยเช็กสรุปประจำวัน (สรุปใช้ผลแมตช์ที่บันทึกไว้)
+      // เช็กทุก 30 วิ (แคชของ HenrikDev อยู่ 5 นาที เช็กถี่กว่านี้ไม่ได้ข้อมูลเร็วขึ้น)
+      let valorantRunning = false; // กันรอบใหม่เริ่มก่อนรอบเก่าจบ (ถ้า API ช้า) แล้วโพสต์ซ้ำ
       const runValorant = async () => {
-        await checkValorant(client);
-        await checkDailySummary(client);
+        if (valorantRunning) return;
+        valorantRunning = true;
+        try {
+          await checkValorant(client);
+          await checkDailySummary(client);
+        } finally {
+          valorantRunning = false;
+        }
       };
-      setInterval(runValorant, 2 * 60 * 1000);
+      setInterval(runValorant, 30 * 1000);
       runValorant();
     } else {
       console.log("ℹ️ Valorant Tracker ปิดอยู่ (ยังไม่ได้ตั้งค่าใน .env)");
