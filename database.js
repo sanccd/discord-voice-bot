@@ -16,14 +16,8 @@ function initDatabase() {
   `,
   ).run();
 
-  db.prepare(
-    `
-    CREATE TABLE IF NOT EXISTS voice_stats (
-      user_id TEXT PRIMARY KEY,
-      total_time INTEGER DEFAULT 0
-    )
-  `,
-  ).run();
+  // เวลารวมเดิมของ /leaderboard /time /rank (ลบคำสั่งไปแล้ว) — ล้างตารางที่ค้างอยู่
+  db.prepare(`DROP TABLE IF EXISTS voice_stats`).run();
 
   // ค่าที่บอทต้องจำข้ามการรีสตาร์ท เช่น แมตช์ PUBG ล่าสุดที่เช็กไปแล้ว
   db.prepare(
@@ -112,15 +106,6 @@ function saveLeaveSession(userId, leaveTime) {
   `,
   ).run(leaveTime, duration, session.id);
 
-  db.prepare(
-    `
-    INSERT INTO voice_stats (user_id, total_time)
-    VALUES (?, ?)
-    ON CONFLICT(user_id)
-    DO UPDATE SET total_time = total_time + ?
-  `,
-  ).run(userId, duration, duration);
-
   return duration;
 }
 
@@ -188,7 +173,6 @@ function getValorantMatchesBetween(startMs, endMs) {
 }
 
 module.exports = {
-  db,
   saveValorantMatch,
   countValorantMatches,
   getRecentValorantResults,

@@ -590,13 +590,5 @@ module.exports = {
   checkValorant,
   checkDailySummary,
   buildRankEmbed,
-  // สำหรับทดสอบ
-  analyzeMatch,
-  buildMatchEmbed,
-  buildDailyEmbed,
-  currentStreak,
-  fetchMatches,
-  fetchMmr,
   logApiError,
-  loadEmojis,
 };

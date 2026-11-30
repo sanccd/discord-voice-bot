@@ -1,5 +1,3 @@
-require("dotenv").config();
-
 const axios = require("axios");
 const { EmbedBuilder, escapeMarkdown } = require("discord.js");
 const { getState, setState } = require("../database");

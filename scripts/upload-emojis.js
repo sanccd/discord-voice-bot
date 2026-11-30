@@ -38,7 +38,6 @@ const EMOJIS = {
 
   // PUBG
   pubg_chicken: `${FLUENT}/Poultry%20leg/3D/poultry_leg_3d.png`,
-  pubg_gold: `${FLUENT}/1st%20place%20medal/3D/1st_place_medal_3d.png`,
   pubg_silver: `${FLUENT}/2nd%20place%20medal/3D/2nd_place_medal_3d.png`,
   pubg_bronze: `${FLUENT}/3rd%20place%20medal/3D/3rd_place_medal_3d.png`,
   pubg_target: `${FLUENT}/Bullseye/3D/bullseye_3d.png`,
