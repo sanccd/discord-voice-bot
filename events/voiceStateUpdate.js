@@ -15,12 +15,6 @@ module.exports = (client, CONFIG) => {
     const userId = newState.id || oldState.id;
     const guildId = newState.guild?.id || oldState.guild?.id;
 
-    console.log("VOICE EVENT:", {
-      user: newState.member?.user?.username,
-      old: oldState.channelId,
-      new: newState.channelId,
-    });
-
     // ❌ กัน bot
     if (newState.member?.user?.bot) return;
 

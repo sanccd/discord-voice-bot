@@ -1,4 +1,4 @@
-const { SlashCommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const {
   isValorantEnabled,
   buildRankEmbed,
@@ -19,14 +19,14 @@ async function execute(interaction) {
   if (!isPokeOwner(interaction.user.id)) {
     return interaction.reply({
       content: "❌ คำสั่งนี้ใช้ได้เฉพาะเจ้าของบอท",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
   if (!isValorantEnabled()) {
     return interaction.reply({
       content: "❌ ยังไม่ได้ตั้งค่า Valorant ใน .env",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 

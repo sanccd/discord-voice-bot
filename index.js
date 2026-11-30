@@ -37,41 +37,30 @@ require("./events/serverModeration")(client, CONFIG);
 require("./events/Delete-log")(client, CONFIG);
 require("./events/messageUpdate")(client, CONFIG);
 
-client.on("disconnect", () => {
-  console.log("⚠️ Disconnected!");
+// สถานะการเชื่อมต่อ (discord.js v14 เชื่อมต่อใหม่ให้เองอยู่แล้ว)
+client.on("shardDisconnect", (event) => {
+  console.log(`⚠️ Disconnected (code ${event.code})`);
 });
-
-client.on("reconnecting", () => {
-  console.log("🔄 Reconnecting...");
-});
-
+client.on("shardReconnecting", () => console.log("🔄 Reconnecting..."));
+client.on("shardResume", () => console.log("✅ Reconnected"));
 client.on("error", console.error);
 
 // เริ่มต้นบอท
-let isStarting = false;
-
+// ไม่ตั้งเวลาตัดเอง: ถ้าตัดที่ 10 วินาทีแล้วสั่ง login ใหม่ ทั้งที่รอบแรกยังไม่จบ จะได้การเชื่อมต่อซ้อนกัน
 async function startBot() {
-  if (isStarting) return; // 🔥 กันซ้อน
-  isStarting = true;
-
   try {
     console.log("🚀 START LOGIN...");
-
-    const loginPromise = client.login(CONFIG.TOKEN);
-
-    const timeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("Login timeout")), 10000),
-    );
-
-    await Promise.race([loginPromise, timeout]);
-
+    await client.login(CONFIG.TOKEN);
     console.log("🔥 LOGIN SUCCESS");
   } catch (error) {
-    console.error("❌ LOGIN ERROR:", error);
+    console.error("❌ LOGIN ERROR:", error.message);
 
+    // Token ผิด ลองใหม่ก็ไม่ผ่าน
+    if (error.code === "TokenInvalid") process.exit(1);
+
+    // อย่างอื่น (เช่น เน็ตหลุด) — login รอบนี้จบแล้ว ลองใหม่ได้อย่างปลอดภัย
     setTimeout(() => {
       console.log("🔁 RETRY LOGIN...");
-      isStarting = false; // 🔥 reset ก่อน retry
       startBot();
     }, 5000);
   }

@@ -4,6 +4,7 @@ const {
   ActionRowBuilder,
   ButtonStyle,
   PermissionFlagsBits,
+  MessageFlags,
 } = require("discord.js");
 const { findMatchingAuditEntry } = require("../utils/auditLog");
 const {
@@ -17,19 +18,12 @@ const {
 module.exports = (client, CONFIG) => {
   // สมาชิกออกจาก Server (อาจเป็นออกเอง หรือถูก Kick — ถูก Ban จะแยกไปที่ guildBanAdd)
   client.on("guildMemberRemove", async (member) => {
-    // 🐛 DEBUG (ชั่วคราว)
-    console.log("SERVER MEMBER REMOVE EVENT", member.id, member.user?.username);
-
     if (!CONFIG.LOG_KICK_SERVER_CHANNEL_ID) return;
 
     try {
       const kickEntry = await findServerKickAuditEntry(member);
 
-      // 🐛 DEBUG (ชั่วคราว)
-      console.log("SERVER KICK | kickEntry =", kickEntry ? kickEntry.id : null);
-
       if (kickEntry) {
-        console.log("SERVER KICK | MATCHED"); // 🐛 DEBUG (ชั่วคราว)
         console.log("🔨 SERVER KICK");
         await sendServerKickLog(client, CONFIG, member, kickEntry);
       }
@@ -83,16 +77,7 @@ function findServerBanAuditEntry(guild, userId) {
 async function sendServerKickLog(client, CONFIG, member, kickEntry) {
   const logChannel = await client.channels
     .fetch(CONFIG.LOG_KICK_SERVER_CHANNEL_ID)
-    .catch((error) => {
-      console.error("SERVER KICK DEBUG | channel fetch error:", error.message);
-      return null;
-    });
-
-  // 🐛 DEBUG (ชั่วคราว)
-  console.log(
-    "SERVER KICK | CHANNEL =",
-    logChannel ? { id: logChannel.id, name: logChannel.name } : null,
-  );
+    .catch(() => null);
 
   if (!logChannel) {
     console.log("⚠️ Server kick log channel not found");
@@ -124,9 +109,8 @@ async function sendServerKickLog(client, CONFIG, member, kickEntry) {
 
   try {
     await logChannel.send({ content: `🔍 ${targetTag}`, embeds: [embed] });
-    console.log("SERVER KICK | SENT"); // 🐛 DEBUG (ชั่วคราว)
   } catch (error) {
-    console.error("SERVER KICK | SEND ERROR:", error.message); // 🐛 DEBUG (ชั่วคราว)
+    console.error("⚠️ Cannot send server kick log:", error.message);
   }
 }
 
@@ -187,14 +171,14 @@ async function handleServerUnbanButton(interaction) {
   // #9 ห้ามเชื่อ customId เฉยๆ ต้องตรวจ guild ให้ตรงกับที่ interaction เกิดขึ้นจริง + userId ต้องเป็น snowflake ที่ถูกต้อง
   if (interaction.guildId !== guildId || !/^\d{17,20}$/.test(userId)) {
     return interaction
-      .reply({ content: "❌ ปุ่มนี้ไม่ถูกต้อง", ephemeral: true })
+      .reply({ content: "❌ ปุ่มนี้ไม่ถูกต้อง", flags: MessageFlags.Ephemeral })
       .catch(() => {});
   }
 
   // #8 ตรวจ permission ของคนกดทุกครั้ง ห้ามเชื่อแค่ customId
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.BanMembers)) {
     return interaction
-      .reply({ content: "❌ คุณไม่มีสิทธิ์ Unban สมาชิก", ephemeral: true })
+      .reply({ content: "❌ คุณไม่มีสิทธิ์ Unban สมาชิก", flags: MessageFlags.Ephemeral })
       .catch(() => {});
   }
 
@@ -202,13 +186,13 @@ async function handleServerUnbanButton(interaction) {
 
   if (!guild) {
     return interaction
-      .reply({ content: "❌ ไม่พบ Server", ephemeral: true })
+      .reply({ content: "❌ ไม่พบ Server", flags: MessageFlags.Ephemeral })
       .catch(() => {});
   }
 
   if (!guild.members.me?.permissions.has(PermissionFlagsBits.BanMembers)) {
     return interaction
-      .reply({ content: "❌ Bot ไม่มีสิทธิ์ Unban สมาชิก", ephemeral: true })
+      .reply({ content: "❌ Bot ไม่มีสิทธิ์ Unban สมาชิก", flags: MessageFlags.Ephemeral })
       .catch(() => {});
   }
 
@@ -218,7 +202,7 @@ async function handleServerUnbanButton(interaction) {
     return interaction
       .reply({
         content: "⏳ กำลังดำเนินการอยู่ กรุณารอสักครู่",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       })
       .catch(() => {});
   }
@@ -235,7 +219,7 @@ async function handleServerUnbanButton(interaction) {
         return interaction
           .reply({
             content: "⚠️ User is already unbanned or ban not found.",
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
           })
           .catch(() => {});
       }
@@ -244,7 +228,7 @@ async function handleServerUnbanButton(interaction) {
       return interaction
         .reply({
           content: "❌ เกิดข้อผิดพลาดขณะตรวจสอบสถานะ Ban",
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         })
         .catch(() => {});
     }
@@ -261,7 +245,7 @@ async function handleServerUnbanButton(interaction) {
     } catch (error) {
       console.error("⚠️ Error unbanning member:", error.message);
       return interaction
-        .reply({ content: "❌ เกิดข้อผิดพลาดขณะ Unban", ephemeral: true })
+        .reply({ content: "❌ เกิดข้อผิดพลาดขณะ Unban", flags: MessageFlags.Ephemeral })
         .catch(() => {});
     }
 

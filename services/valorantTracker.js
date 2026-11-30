@@ -18,6 +18,7 @@ const PLATFORM = "pc";
 const LAST_MATCH_KEY = "valorant_last_match_id";
 const DAILY_KEY = "valorant_daily_date";
 const DAILY_HOUR_TH = 9; // โพสต์สรุปของเมื่อวานตอน 9 โมงเช้า (เวลาไทย)
+const DAILY_WINDOW_MINUTES = 30; // ...ภายใน 30 นาทีหลัง 9 โมง ไม่งั้นข้ามวันนั้น
 // ครั้งแรกที่เปิดระบบ: โพสต์แมตช์ล่าสุดเฉพาะถ้าเพิ่งจบไม่เกินเท่านี้
 const FIRST_RUN_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
@@ -411,6 +412,15 @@ async function checkDailySummary(client) {
   const thNow = new Date(now + TH_OFFSET_MS);
   const today = thDateKey(now);
   if (thNow.getUTCHours() < DAILY_HOUR_TH || getState(DAILY_KEY) === today) return;
+
+  // โพสต์เฉพาะช่วง 9:00-9:30 — Render ฟรีล้าง database ตอนรีสตาร์ท
+  // ถ้าไม่จำกัดช่วง บอทที่รีสตาร์ทตอนบ่ายจะลืมว่าโพสต์ไปแล้วและโพสต์ซ้ำ
+  const minutesSinceDailyHour =
+    (thNow.getUTCHours() - DAILY_HOUR_TH) * 60 + thNow.getUTCMinutes();
+  if (minutesSinceDailyHour > DAILY_WINDOW_MINUTES) {
+    setState(DAILY_KEY, today); // เลยช่วงแล้ว ข้ามวันนี้
+    return;
+  }
 
   try {
     // ช่วงเวลา "เมื่อวาน" ตามเวลาไทย

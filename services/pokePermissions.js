@@ -56,8 +56,20 @@ function isPokeOwner(userId) {
   return Boolean(ownerId && userId === ownerId && userIdPattern.test(userId));
 }
 
+// รายชื่อถาวรจาก .env / Render: POKE_ALLOWED_IDS=ID1,ID2
+// (ไฟล์ data/pokePermissions.json ถูกล้างทุกครั้งที่ Render รีสตาร์ท ค่าใน env ไม่หาย)
+function getEnvPokeUsers() {
+  return (process.env.POKE_ALLOWED_IDS || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => userIdPattern.test(id));
+}
+
 function isPokeAuthorized(userId) {
-  return readPermissions().users.includes(userId);
+  return (
+    getEnvPokeUsers().includes(userId) ||
+    readPermissions().users.includes(userId)
+  );
 }
 
 function addPokeUser(userId) {
@@ -79,7 +91,7 @@ function removePokeUser(userId) {
 }
 
 function getPokeUsers() {
-  return readPermissions().users;
+  return [...new Set([...getEnvPokeUsers(), ...readPermissions().users])];
 }
 
 ensurePermissionsFile();

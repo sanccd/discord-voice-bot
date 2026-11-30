@@ -6,6 +6,7 @@ const {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
+  MessageFlags,
 } = require("discord.js");
 const {
   isPokeOwner,
@@ -91,7 +92,7 @@ function getPermission(interaction) {
 function permissionReply(interaction) {
   return interaction.reply({
     content: "❌ คุณไม่มีสิทธิ์ใช้ Poke",
-    ephemeral: true,
+    flags: MessageFlags.Ephemeral,
   });
 }
 
@@ -116,7 +117,7 @@ async function showPokeModal(interaction) {
   if (!target) {
     return interaction.reply({
       content: "❌ ไม่พบ User เป้าหมาย",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
@@ -144,7 +145,7 @@ async function handlePokeModal(interaction) {
   if (!/^\d{17,20}$/.test(targetId)) {
     return interaction.reply({
       content: "❌ Poke นี้ไม่ถูกต้อง",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
@@ -157,7 +158,7 @@ async function handlePokeModal(interaction) {
   return interaction.reply({
     content: `🔔 เลือกจำนวน Poke ให้ <@${targetId}>`,
     components: [buildCountButtons(targetId, permission.isOwner)],
-    ephemeral: true,
+    flags: MessageFlags.Ephemeral,
   });
 }
 
@@ -202,14 +203,14 @@ async function sendPoke(interaction, targetId, message, count) {
   if (!/^\d{17,20}$/.test(targetId) || ![1, 5, 10].includes(count)) {
     return interaction.reply({
       content: "❌ Poke นี้ไม่ถูกต้อง",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
   if (!permission.isOwner && count !== 1) {
     return interaction.reply({
       content: "❌ คุณสามารถใช้ Poke ได้แค่ x1",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
@@ -220,14 +221,14 @@ async function sendPoke(interaction, targetId, message, count) {
   if (remainingCooldown > 0) {
     return interaction.reply({
       content: `⏳ กรุณารอ ${Math.ceil(remainingCooldown / 1000)} วินาที`,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
   if (pokeInFlight.has(interaction.user.id)) {
     return interaction.reply({
       content: "⏳ Poke กำลังทำงานอยู่ กรุณารอสักครู่",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
@@ -235,7 +236,7 @@ async function sendPoke(interaction, targetId, message, count) {
   pokeCooldowns.set(interaction.user.id, Date.now());
 
   try {
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const target = await interaction.client.users.fetch(targetId);
     const messageText = truncateEmbedField(message || "ไม่มีข้อความ");
 
@@ -289,7 +290,7 @@ async function handlePokeSend(interaction) {
     pendingPokes.delete(pendingKey);
     return interaction.reply({
       content: "❌ Poke หมดอายุแล้ว กรุณาเปิด Poke ใหม่",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
@@ -318,7 +319,7 @@ async function handlePokeManagementCommand(interaction) {
   if (!isPokeOwner(interaction.user.id)) {
     return interaction.reply({
       content: "❌ เฉพาะ Poke Owner เท่านั้นที่จัดการ Access List ได้",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
@@ -339,7 +340,7 @@ async function handlePokeManagementCommand(interaction) {
           subcommand === "allow"
             ? `⚠️ ${user} ได้รับสิทธิ์อยู่แล้ว`
             : `⚠️ ${user} ไม่มีสิทธิ์อยู่ใน Access List`,
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -348,7 +349,7 @@ async function handlePokeManagementCommand(interaction) {
         subcommand === "allow"
           ? `✅ เพิ่ม ${user} เข้า Poke Access List แล้ว`
           : `✅ ลบ ${user} ออกจาก Poke Access List แล้ว`,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
@@ -356,7 +357,7 @@ async function handlePokeManagementCommand(interaction) {
   if (users.length === 0) {
     return interaction.reply({
       content: "📋 Poke Access List ว่าง",
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   }
 
@@ -376,9 +377,9 @@ async function handlePokeManagementCommand(interaction) {
   }
 
   if (current) chunks.push(current);
-  await interaction.reply({ content: chunks.shift(), ephemeral: true });
+  await interaction.reply({ content: chunks.shift(), flags: MessageFlags.Ephemeral });
   for (const chunk of chunks) {
-    await interaction.followUp({ content: chunk, ephemeral: true });
+    await interaction.followUp({ content: chunk, flags: MessageFlags.Ephemeral });
   }
 }
 
