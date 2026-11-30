@@ -3,6 +3,7 @@ require("dotenv").config();
 const axios = require("axios");
 const { EmbedBuilder } = require("discord.js");
 const { getState, setState } = require("../database");
+const { wasPostedInChannel, sameTimestamp } = require("../utils/channelHistory");
 
 const API_KEY = process.env.PUBG_API_KEY;
 const PLAYER_NAME = process.env.PUBG_PLAYER_NAME;
@@ -77,7 +78,8 @@ async function testPUBG(client) {
     noMatchWarned = false;
 
     // เช็กแล้ว = ไม่มีอะไรใหม่ (ไม่เขียน log ทุกนาที)
-    if (getState(LAST_MATCH_KEY) === latestMatch.id) return;
+    const lastChecked = getState(LAST_MATCH_KEY);
+    if (lastChecked === latestMatch.id) return;
 
     // 📦 ดึงรายละเอียด match
     const matchResponse = await axios.get(
@@ -205,6 +207,15 @@ async function testPUBG(client) {
 
     if (!channel) {
       console.log("⚠️ PUBG: ไม่เจอห้อง PUBG_LOG_CHANNEL_ID");
+      return;
+    }
+
+    // database ว่าง (บอทเพิ่งเปิด / Render เพิ่ง deploy): ถ้าเคยโพสต์แมตช์นี้แล้ว อย่าโพสต์ซ้ำ
+    if (
+      !lastChecked &&
+      (await wasPostedInChannel(channel, (e) => sameTimestamp(e, matchDate.getTime())))
+    ) {
+      markMatchChecked(latestMatch.id);
       return;
     }
 

@@ -8,6 +8,7 @@ const {
   getRecentValorantResults,
   getValorantMatchesBetween,
 } = require("../database");
+const { wasPostedInChannel, sameTimestamp } = require("../utils/channelHistory");
 
 // ระบบแจ้งผลแมตช์ Valorant ของบัญชีที่ตั้งไว้ใน .env
 // ข้อมูล: HenrikDev API (ไม่เป็นทางการ) — https://docs.henrikdev.xyz
@@ -280,6 +281,8 @@ function buildMatchEmbed(a, mmr, streak) {
       iconURL: agentIcon(a.me.agent?.id),
     })
     .setTitle(title)
+    // กดหัวข้อแล้วไปหน้าแมตช์ใน tracker.gg (และใช้ match id นี้กันโพสต์ซ้ำตอนรีสตาร์ท)
+    .setURL(`https://tracker.gg/valorant/match/${meta.match_id}`)
     .setDescription(lines.join("\n"))
     .addFields(
       { name: "K / D / A", value: `${s.kills} / ${s.deaths} / ${s.assists}`, inline: true },
@@ -377,20 +380,27 @@ async function checkValorant(client) {
     const lastChecked = getState(LAST_MATCH_KEY);
     if (lastChecked === matchId) return;
 
-    if (!lastChecked && Date.now() - latest.endedAt > FIRST_RUN_MAX_AGE_MS) {
-      setState(LAST_MATCH_KEY, matchId);
-      console.log("🎯 Valorant: จำแมตช์ล่าสุดไว้แล้ว รอแมตช์ใหม่");
-      return;
-    }
-
-    const mmr = latest.isCompetitive ? await fetchMmr().catch(() => null) : null;
-    const embed = buildMatchEmbed(latest, mmr, currentStreak());
-
     const channel = await client.channels.fetch(c.channelId).catch(() => null);
     if (!channel) {
       console.log("⚠️ Valorant: ไม่เจอห้อง VALORANT_LOG_CHANNEL_ID");
       return;
     }
+
+    // database ว่าง (บอทเพิ่งเปิด / Render เพิ่ง deploy): อย่าโพสต์ซ้ำ
+    if (!lastChecked) {
+      const posted = await wasPostedInChannel(
+        channel,
+        (e) => e.url?.includes(matchId) || sameTimestamp(e, latest.endedAt),
+      );
+      if (posted || Date.now() - latest.endedAt > FIRST_RUN_MAX_AGE_MS) {
+        setState(LAST_MATCH_KEY, matchId);
+        console.log("🎯 Valorant: จำแมตช์ล่าสุดไว้แล้ว รอแมตช์ใหม่");
+        return;
+      }
+    }
+
+    const mmr = latest.isCompetitive ? await fetchMmr().catch(() => null) : null;
+    const embed = buildMatchEmbed(latest, mmr, currentStreak());
 
     await channel.send({ embeds: [embed] });
     setState(LAST_MATCH_KEY, matchId);
