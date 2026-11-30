@@ -33,6 +33,7 @@ const mapImages = Object.fromEntries(
 
 // แมตช์ล่าสุดที่เช็กไปแล้ว เก็บใน database เพื่อไม่ให้รีสตาร์ทแล้วโพสต์ซ้ำ
 const LAST_MATCH_KEY = "pubg_last_match_id";
+let noMatchWarned = false; // แจ้ง "ไม่มีแมตช์" แค่ครั้งเดียว ไม่ใช่ทุกนาที
 
 function markMatchChecked(matchId) {
   setState(LAST_MATCH_KEY, matchId);
@@ -62,24 +63,21 @@ async function testPUBG(client) {
 
     const player = response.data.data[0];
 
-    console.log("✅ PUBG Connected");
-    console.log("👤 Player:", player.attributes.name);
-    console.log("🆔 Player ID:", player.id);
-
     // 🎮 แมตช์ล่าสุด
     const latestMatch = player.relationships?.matches?.data?.[0];
 
     // PUBG API เก็บประวัติแมตช์แค่ 14 วัน ถ้าไม่ได้เล่นช่วงนั้นจะไม่มีแมตช์ให้ดึง
     if (!latestMatch) {
-      console.log("⚠️ ไม่มีแมตช์ล่าสุด (ไม่ได้เล่นใน 14 วันที่ผ่านมา)");
+      if (!noMatchWarned) {
+        console.log("ℹ️ PUBG: ไม่มีแมตช์ใน 14 วันที่ผ่านมา (จะแจ้งอีกทีเมื่อมีแมตช์ใหม่)");
+        noMatchWarned = true;
+      }
       return;
     }
+    noMatchWarned = false;
 
-    console.log("🎮 Latest Match ID:", latestMatch.id);
-    if (getState(LAST_MATCH_KEY) === latestMatch.id) {
-      console.log("⚠️ Match already sent");
-      return;
-    }
+    // เช็กแล้ว = ไม่มีอะไรใหม่ (ไม่เขียน log ทุกนาที)
+    if (getState(LAST_MATCH_KEY) === latestMatch.id) return;
 
     // 📦 ดึงรายละเอียด match
     const matchResponse = await axios.get(
@@ -94,26 +92,7 @@ async function testPUBG(client) {
 
     const matchData = matchResponse.data.data.attributes;
     const matchDate = new Date(matchData.createdAt);
-
-    const thaiDate = matchDate.toLocaleDateString("th-TH", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
-
-    const thaiTime = matchDate.toLocaleTimeString("th-TH", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-    console.log("\n========== MATCH INFO ==========");
     const mapName = mapNames[matchData.mapName] || matchData.mapName;
-    console.log("🗺️ Map:", mapName);
-
-    console.log("🎮 Mode:", matchData.gameMode);
-    console.log(`📅 ${thaiDate} • 🕒 ${thaiTime}`);
-    console.log("================================");
-
     const included = matchResponse.data.included;
 
     // 👤 หา participant ของเรา
@@ -124,24 +103,17 @@ async function testPUBG(client) {
     );
 
     if (!me) {
-      console.log("❌ Player stats not found");
+      console.log("⚠️ PUBG: ไม่เจอผู้เล่นในแมตช์ (เช็ก PUBG_PLAYER_NAME)");
+      markMatchChecked(latestMatch.id);
       return;
     }
 
     const stats = me.attributes.stats;
     if (stats.winPlace > 3) {
-      console.log("❌ Not Top 3");
+      console.log(`🎮 PUBG: แมตช์ใหม่ ${mapName} อันดับ #${stats.winPlace} (ไม่ติดท็อป 3 ไม่โพสต์)`);
       markMatchChecked(latestMatch.id); // ไม่ต้องดึงรายละเอียดแมตช์นี้ซ้ำทุกนาที
       return;
     }
-
-    console.log("\n========== YOUR STATS ==========");
-    console.log("🏅 Rank:", stats.winPlace);
-    console.log("🎯 Kills:", stats.kills);
-    console.log("🤝 Assists:", stats.assists);
-    console.log("💥 Damage:", Math.round(stats.damageDealt));
-    console.log("⏱ Survival:", Math.floor(stats.timeSurvived / 60), "minutes");
-    console.log("================================");
 
     // 👥 หา roster/team ของเรา
     const roster = included.find(
@@ -151,65 +123,25 @@ async function testPUBG(client) {
     );
 
     if (!roster) {
-      console.log("❌ Team not found");
+      console.log("⚠️ PUBG: ไม่เจอทีมในแมตช์");
+      markMatchChecked(latestMatch.id);
       return;
     }
 
     // 👥 สมาชิกในทีม
-    const teamPlayers = roster.relationships.participants.data.map((p) => {
-      return included.find(
-        (item) => item.type === "participant" && item.id === p.id,
-      );
-    });
-
-    console.log("\n========== TEAM ==========");
-
-    teamPlayers.forEach((player) => {
-      const s = player.attributes.stats;
-
-      console.log(
-        `👤 ${s.name} | 🎯 ${s.kills} K | 🤝 ${s.assists} A | 💥 ${Math.round(
-          s.damageDealt,
-        )} DMG`,
-      );
-    });
-
-    console.log("================================");
-
-    console.log("\n========== MODE INFO ==========");
+    const teamPlayers = roster.relationships.participants.data.map((p) =>
+      included.find((item) => item.type === "participant" && item.id === p.id),
+    );
 
     const mode = matchData.gameMode;
     const teamSize = teamPlayers.length;
 
-    if (mode.includes("duo") && teamSize === 1) {
-      console.log("🎮 Solo Duo");
-    } else if (mode.includes("squad") && teamSize === 1) {
-      console.log("🎮 Solo Squad");
-    } else {
-      console.log(`🎮 Team Size: ${teamSize}`);
-    }
-
-    console.log("================================");
-
-    console.log("\n========== MVP ==========");
-
-    // 🔥 หา damage สูงสุดในทีม
-    const mvp = teamPlayers.reduce((best, current) => {
-      const currentDamage = current.attributes.stats.damageDealt;
-      const bestDamage = best.attributes.stats.damageDealt;
-
-      return currentDamage > bestDamage ? current : best;
-    });
-
-    const mvpStats = mvp.attributes.stats;
-
-    console.log(
-      `🔥 MVP: ${mvpStats.name} | 💥 ${Math.round(
-        mvpStats.damageDealt,
-      )} DMG | 🎯 ${mvpStats.kills} K`,
-    );
-
-    console.log("================================");
+    // 🔥 MVP = ดาเมจสูงสุดในทีม
+    const mvpStats = teamPlayers.reduce((best, current) =>
+      current.attributes.stats.damageDealt > best.attributes.stats.damageDealt
+        ? current
+        : best,
+    ).attributes.stats;
 
     // 👥 รายชื่อทีม (เรียงตามดาเมจ, MVP มี 🔥)
     const teamText = [...teamPlayers]
@@ -272,7 +204,7 @@ async function testPUBG(client) {
     const channel = await client.channels.fetch(CHANNEL_ID).catch(() => null);
 
     if (!channel) {
-      console.log("❌ PUBG channel not found");
+      console.log("⚠️ PUBG: ไม่เจอห้อง PUBG_LOG_CHANNEL_ID");
       return;
     }
 
@@ -281,15 +213,13 @@ async function testPUBG(client) {
     });
 
     markMatchChecked(latestMatch.id);
-    console.log("✅ PUBG SENT TO DISCORD");
+    console.log(`🏆 PUBG: โพสต์ผลแมตช์ ${mapName} อันดับ #${stats.winPlace}`);
   } catch (err) {
-    console.log("❌ PUBG API Error");
-
-    if (err.response) {
-      console.log(err.response.data);
-    } else {
-      console.log(err.message);
-    }
+    const status = err.response?.status;
+    console.log(
+      `⚠️ PUBG API error${status ? ` ${status}` : ""}:`,
+      err.response?.data?.errors?.[0]?.detail || err.message,
+    );
   }
 }
 
