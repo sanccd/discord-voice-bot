@@ -1,5 +1,6 @@
 const statsCommand = require("../commands/stats");
 const userinfoCommand = require("../commands/userinfo");
+const valCommand = require("../commands/val");
 const {
   handlePokeInteraction,
   handlePokeSlashCommand,
@@ -11,6 +12,7 @@ const { handleServerUnbanButton } = require("./serverModeration");
 const slashCommands = {
   [statsCommand.data.name]: statsCommand.execute,
   [userinfoCommand.data.name]: userinfoCommand.execute,
+  [valCommand.data.name]: valCommand.execute,
 };
 
 // ตัวกระจาย interaction ไปยังระบบที่รับผิดชอบ

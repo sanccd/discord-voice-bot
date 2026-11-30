@@ -35,6 +35,24 @@ function initDatabase() {
   `,
   ).run();
 
+  // ผลแมตช์ Valorant ที่บอทเคยเห็น — ใช้นับชนะ/แพ้ติดกัน และสรุปประจำวัน
+  db.prepare(
+    `
+    CREATE TABLE IF NOT EXISTS valorant_matches (
+      match_id TEXT PRIMARY KEY,
+      ended_at INTEGER NOT NULL,
+      queue TEXT,
+      result TEXT,
+      map TEXT,
+      agent TEXT,
+      kills INTEGER,
+      deaths INTEGER,
+      assists INTEGER,
+      acs INTEGER
+    )
+  `,
+  ).run();
+
   console.log("✅ Database tables initialized");
 }
 
@@ -134,8 +152,47 @@ function setState(key, value) {
   ).run(key, value);
 }
 
+// ===== Valorant =====
+function saveValorantMatch(m) {
+  db.prepare(
+    `
+    INSERT OR IGNORE INTO valorant_matches
+      (match_id, ended_at, queue, result, map, agent, kills, deaths, assists, acs)
+    VALUES (@matchId, @endedAt, @queue, @result, @map, @agent, @kills, @deaths, @assists, @acs)
+  `,
+  ).run(m);
+}
+
+function countValorantMatches() {
+  return db.prepare(`SELECT COUNT(*) n FROM valorant_matches`).get().n;
+}
+
+// ผลล่าสุด (W/L/D) เรียงจากใหม่ไปเก่า ไม่นับโหมดที่ไม่มีแพ้ชนะ
+function getRecentValorantResults(limit = 20) {
+  return db
+    .prepare(
+      `SELECT result FROM valorant_matches WHERE result IS NOT NULL
+       ORDER BY ended_at DESC LIMIT ?`,
+    )
+    .all(limit)
+    .map((r) => r.result);
+}
+
+function getValorantMatchesBetween(startMs, endMs) {
+  return db
+    .prepare(
+      `SELECT * FROM valorant_matches WHERE ended_at >= ? AND ended_at < ?
+       ORDER BY ended_at`,
+    )
+    .all(startMs, endMs);
+}
+
 module.exports = {
   db,
+  saveValorantMatch,
+  countValorantMatches,
+  getRecentValorantResults,
+  getValorantMatchesBetween,
   initDatabase,
   saveJoinSession,
   saveLeaveSession,

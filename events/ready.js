@@ -8,6 +8,12 @@ const { initVoiceKickBaseline } = require("../services/voiceKickDetector");
 const testPUBG = require("../services/pubgTracker");
 const { resyncVoiceSessions } = require("../database");
 const {
+  checkValorant,
+  checkDailySummary,
+  isValorantEnabled,
+} = require("../services/valorantTracker");
+const valCommand = require("../commands/val");
+const {
   initMessageDeleteBaseline,
 } = require("../services/messageDeleteDetector");
 
@@ -15,6 +21,7 @@ const {
 const ALL_COMMANDS = [
   statsCommand.data,
   userinfoCommand.data,
+  valCommand.data,
   pokeCommand,
   pokeManagementCommand,
 ];
@@ -64,6 +71,19 @@ module.exports = (client) => {
       initVoiceKickBaseline(guild);
       initMessageDeleteBaseline(guild); // 🗑️ เหมือนกัน สำหรับดูว่าใครลบข้อความ
     });
+
+    // 🎯 Valorant Tracker (ทำงานเมื่อใส่ VALORANT_API_KEY ใน .env แล้ว)
+    if (isValorantEnabled()) {
+      // เช็กแมตช์ใหม่ก่อน แล้วค่อยเช็กสรุปประจำวัน (สรุปใช้ผลแมตช์ที่บันทึกไว้)
+      const runValorant = async () => {
+        await checkValorant(client);
+        await checkDailySummary(client);
+      };
+      setInterval(runValorant, 2 * 60 * 1000);
+      runValorant();
+    } else {
+      console.log("ℹ️ Valorant Tracker ปิดอยู่ (ยังไม่ได้ตั้งค่าใน .env)");
+    }
 
     // 🔥 PUBG Tracker
     setInterval(() => {
