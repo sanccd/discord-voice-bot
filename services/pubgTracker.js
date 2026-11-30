@@ -1,7 +1,7 @@
 require("dotenv").config();
 
 const axios = require("axios");
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, escapeMarkdown } = require("discord.js");
 const { getState, setState } = require("../database");
 const { wasPostedInChannel, sameTimestamp } = require("../utils/channelHistory");
 
@@ -34,6 +34,7 @@ const mapImages = Object.fromEntries(
 
 // แมตช์ล่าสุดที่เช็กไปแล้ว เก็บใน database เพื่อไม่ให้รีสตาร์ทแล้วโพสต์ซ้ำ
 const LAST_MATCH_KEY = "pubg_last_match_id";
+const FIRST_RUN_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 let noMatchWarned = false; // แจ้ง "ไม่มีแมตช์" แค่ครั้งเดียว ไม่ใช่ทุกนาที
 
 function markMatchChecked(matchId) {
@@ -97,6 +98,12 @@ async function testPUBG(client) {
     const mapName = mapNames[matchData.mapName] || matchData.mapName;
     const included = matchResponse.data.included;
 
+    // database ว่าง (บอทเพิ่งเปิด): แมตช์ที่เริ่มนานเกิน 3 ชม. ถือว่าเก่า แค่จำไว้ ไม่โพสต์ย้อนหลัง
+    if (!lastChecked && Date.now() - matchDate.getTime() > FIRST_RUN_MAX_AGE_MS) {
+      markMatchChecked(latestMatch.id);
+      return;
+    }
+
     // 👤 หา participant ของเรา
     const me = included.find(
       (item) =>
@@ -153,8 +160,8 @@ async function testPUBG(client) {
         const line = `${s.kills} ฆ่า · ${Math.round(s.damageDealt)} ดาเมจ`;
 
         return s.name === mvpStats.name
-          ? `🔥 **${s.name}** — ${line} · MVP`
-          : `▫️ ${s.name} — ${line}`;
+          ? `🔥 **${escapeMarkdown(s.name)}** — ${line} · MVP`
+          : `▫️ ${escapeMarkdown(s.name)} — ${line}`;
       })
       .join("\n");
 

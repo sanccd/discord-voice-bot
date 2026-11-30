@@ -1,5 +1,5 @@
 const axios = require("axios");
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, escapeMarkdown } = require("discord.js");
 const {
   getState,
   setState,
@@ -317,7 +317,8 @@ function buildMatchEmbed(a, mmr, streak) {
       .map((p) => {
         const pAcs = a.rounds ? Math.round(p.stats.score / a.rounds) : p.stats.score;
         const line = `${p.agent?.name || "?"} · ${p.stats.kills}/${p.stats.deaths}/${p.stats.assists} · ${pAcs}`;
-        return p.puuid === a.me.puuid ? `▸ **${p.name}** — ${line}` : `▫️ ${p.name} — ${line}`;
+        const name = escapeMarkdown(p.name); // ชื่อที่มี * _ ~ จะได้ไม่กลายเป็นตัวเอียง/ขีดฆ่า
+        return p.puuid === a.me.puuid ? `▸ **${name}** — ${line}` : `▫️ ${name} — ${line}`;
       })
       .join("\n");
     embed.addFields({ name: "ทีม  ·  Agent · K/D/A · ACS", value: teamText });
@@ -436,11 +437,23 @@ async function checkDailySummary(client) {
     // ช่วงเวลา "เมื่อวาน" ตามเวลาไทย
     const todayStartTh = Date.parse(`${today}T00:00:00Z`) - TH_OFFSET_MS;
     const yesterdayStartTh = todayStartTh - 24 * 60 * 60 * 1000;
-    const embed = await buildDailyEmbed(yesterdayStartTh, todayStartTh);
+    const channel = await client.channels.fetch(getConfig().channelId).catch(() => null);
+    if (!channel) return;
 
+    // บอทรีสตาร์ทกลางช่วง 9:00-9:30 หลังโพสต์ไปแล้ว (database ถูกล้าง) → เช็กในห้องก่อน
+    const alreadyPosted = await wasPostedInChannel(
+      channel,
+      (e) =>
+        e.title?.startsWith("สรุปเมื่อวาน") &&
+        Date.parse(e.timestamp) >= todayStartTh,
+    );
+    if (alreadyPosted) {
+      setState(DAILY_KEY, today);
+      return;
+    }
+
+    const embed = await buildDailyEmbed(yesterdayStartTh, todayStartTh);
     if (embed) {
-      const channel = await client.channels.fetch(getConfig().channelId).catch(() => null);
-      if (!channel) return;
       await channel.send({ embeds: [embed] });
       console.log("🎯 Valorant: โพสต์สรุปประจำวันแล้ว");
     }
