@@ -13,6 +13,7 @@ const {
   mention,
   relativeTime,
 } = require("../utils/logEmbed");
+const { E } = require("../utils/emojis");
 
 // ระบบ Log Kick / Ban ออกจาก Server + ปุ่ม Unban
 module.exports = (client, CONFIG) => {
@@ -94,7 +95,7 @@ async function sendServerKickLog(client, CONFIG, member, kickEntry) {
     title: "โดนเตะออกจากเซิร์ฟเวอร์",
   })
     .setDescription(
-      `${mention(member.user)} ถูกเตะออกจากเซิร์ฟโดย ${mention(kickEntry.executor)}`,
+      `${E("log_kick", "🚪")} ${mention(member.user)} ถูกเตะออกจากเซิร์ฟโดย ${mention(kickEntry.executor)}`,
     )
     .addFields(
       { name: "เหตุผล", value: kickEntry.reason || "ไม่ระบุ", inline: true },
@@ -134,7 +135,7 @@ async function sendServerBanLog(client, CONFIG, ban, banEntry) {
     title: "แบนออกจากเซิร์ฟเวอร์",
   })
     .setDescription(
-      `${mention(ban.user)} ถูกแบนโดย ${mention(banEntry?.executor)}`,
+      `${E("log_ban", "🔨")} ${mention(ban.user)} ถูกแบนโดย ${mention(banEntry?.executor)}`,
     )
     .addFields(
       { name: "เหตุผล", value: reason, inline: true },
@@ -256,7 +257,7 @@ async function handleServerUnbanButton(interaction) {
       title: "ปลดแบนแล้ว",
     })
       .setDescription(
-        `${mention(bannedUser, `<@${userId}>`)} ถูกปลดแบนโดย ${mention(interaction.user)}`,
+        `${E("log_unban", "🔓")} ${mention(bannedUser, `<@${userId}>`)} ถูกปลดแบนโดย ${mention(interaction.user)}`,
       )
       .addFields(
         { name: "เหตุผลที่โดนแบน", value: previousReason, inline: true },

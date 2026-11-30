@@ -21,6 +21,7 @@ const {
   mention,
   relativeTime,
 } = require("../utils/logEmbed");
+const { E } = require("../utils/emojis");
 
 const POKE_REPEAT_DELAY_MS = 1000;
 const OWNER_COOLDOWN_MS = 1000;
@@ -55,7 +56,7 @@ async function sendPokeLog({ interaction, target, messageText, count }) {
       title: "ส่ง Poke",
     })
       .setDescription(
-        `${mention(interaction.user)} สะกิด ${mention(target)} **×${count}**`,
+        `${E("log_poke", "🔔")} ${mention(interaction.user)} สะกิด ${mention(target)} **×${count}**`,
       )
       .addFields(
         { name: "ข้อความ", value: truncateEmbedField(messageText) },

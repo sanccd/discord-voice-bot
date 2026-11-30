@@ -9,6 +9,7 @@ const {
   getValorantMatchesBetween,
 } = require("../database");
 const { wasPostedInChannel, sameTimestamp } = require("../utils/channelHistory");
+const { loadEmojis, E } = require("../utils/emojis");
 
 // ระบบแจ้งผลแมตช์ Valorant ของบัญชีที่ตั้งไว้ใน .env
 // ข้อมูล: HenrikDev API (ไม่เป็นทางการ) — https://docs.henrikdev.xyz
@@ -67,18 +68,6 @@ function mapImage(mapId) {
 }
 
 // ===== ไอคอน (Application Emoji ของบอท — อัปโหลดด้วย scripts/upload-emojis.js) =====
-const emojiCache = new Map(); // name -> "<:name:id>"
-async function loadEmojis(client) {
-  if (emojiCache.size) return;
-  try {
-    const emojis = await client.application.emojis.fetch();
-    for (const e of emojis.values()) emojiCache.set(e.name, `<:${e.name}:${e.id}>`);
-  } catch (error) {
-    console.log("⚠️ Valorant: โหลดไอคอนไม่ได้ ใช้ emoji ปกติแทน:", error.message);
-  }
-}
-// ไอคอนของบอท ถ้าไม่มีใช้ emoji ปกติแทน
-const E = (name, fallback) => emojiCache.get(name) ?? fallback;
 const rankEmoji = (tierId) => (tierId > 2 ? E(`val_r${tierId}`, "") : "");
 
 // แถบ RR 10 ช่อง เช่น ▰▰▰▱▱▱▱▱▱▱

@@ -13,6 +13,7 @@ const {
   isValorantEnabled,
 } = require("../services/valorantTracker");
 const valCommand = require("../commands/val");
+const { loadEmojis } = require("../utils/emojis");
 const {
   initMessageDeleteBaseline,
 } = require("../services/messageDeleteDetector");
@@ -29,6 +30,9 @@ const ALL_COMMANDS = [
 module.exports = (client) => {
   client.once("clientReady", async () => {
     console.log("✅ Bot is online");
+
+    // 🎨 โหลดไอคอน 3D ของบอทก่อน ให้กล่อง log ทุกอันใช้ได้
+    await loadEmojis(client);
 
     const guilds = client.guilds.cache;
 

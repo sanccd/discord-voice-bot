@@ -5,6 +5,7 @@ const {
   relativeTime,
   truncate,
 } = require("../utils/logEmbed");
+const { E } = require("../utils/emojis");
 
 module.exports = (client, CONFIG) => {
   client.on("messageUpdate", async (oldMessage, newMessage) => {
@@ -43,7 +44,7 @@ module.exports = (client, CONFIG) => {
         title: "แก้ข้อความ",
       })
         .setDescription(
-          `${mention(oldMessage.author)} แก้ข้อความใน <#${oldMessage.channel.id}> · [ไปที่ข้อความ](${link})`,
+          `${E("log_edit", "✏️")} ${mention(oldMessage.author)} แก้ข้อความใน <#${oldMessage.channel.id}> · [ไปที่ข้อความ](${link})`,
         )
         .addFields(
           { name: "ก่อนแก้", value: truncate(oldMessage.content) },

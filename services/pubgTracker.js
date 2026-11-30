@@ -4,6 +4,7 @@ const axios = require("axios");
 const { EmbedBuilder, escapeMarkdown } = require("discord.js");
 const { getState, setState } = require("../database");
 const { wasPostedInChannel, sameTimestamp } = require("../utils/channelHistory");
+const { loadEmojis, E } = require("../utils/emojis");
 
 const API_KEY = process.env.PUBG_API_KEY;
 const PLAYER_NAME = process.env.PUBG_PLAYER_NAME;
@@ -52,6 +53,7 @@ function formatMode(mode, teamSize) {
 
 async function testPUBG(client) {
   try {
+    await loadEmojis(client);
     // 🔍 ดึงข้อมูล player
     const response = await axios.get(
       `https://api.pubg.com/shards/steam/players?filter[playerNames]=${PLAYER_NAME}`,
@@ -173,37 +175,42 @@ async function testPUBG(client) {
 
     // 🎨 embed
     const RANK_STYLE = {
-      1: { color: 0xfacc15, title: "🐔 Winner Winner Chicken Dinner!" },
-      2: { color: 0xcbd5e1, title: "🥈 จบอันดับ 2" },
-      3: { color: 0xd97706, title: "🥉 จบอันดับ 3" },
+      1: { color: 0xfacc15, title: "Winner Winner Chicken Dinner!", icon: E("pubg_chicken", "🐔") },
+      2: { color: 0xcbd5e1, title: "จบอันดับ 2", icon: E("pubg_silver", "🥈") },
+      3: { color: 0xd97706, title: "จบอันดับ 3", icon: E("pubg_bronze", "🥉") },
     };
     const rankStyle = RANK_STYLE[stats.winPlace];
+    const distanceKm = ((stats.walkDistance || 0) + (stats.rideDistance || 0) + (stats.swimDistance || 0)) / 1000;
+
+    // ไฮไลต์จากสถิติที่ PUBG ส่งมา
+    const highlights = [];
+    if (mvpStats.name === stats.name && teamSize > 1) highlights.push(`${E("val_crown", "👑")} MVP ทีม`);
+    if (stats.longestKill >= 50) highlights.push(`${E("pubg_target", "🎯")} ยิงไกลสุด ${Math.round(stats.longestKill)} ม.`);
+    if (stats.headshotKills) highlights.push(`${E("pubg_skull", "💀")} Headshot ×${stats.headshotKills}`);
+    if (stats.revives) highlights.push(`${E("pubg_revive", "🩹")} ชุบเพื่อน ×${stats.revives}`);
+    if (stats.heals + stats.boosts) highlights.push(`${E("pubg_heal", "💊")} ใช้ยา ×${stats.heals + stats.boosts}`);
 
     const embed = new EmbedBuilder()
       .setColor(rankStyle.color)
       .setAuthor({ name: `PUBG · ${stats.name}` })
       .setTitle(rankStyle.title)
       .setDescription(
-        `🗺️ **${mapName}** · 🎮 ${formatMode(mode, teamSize)} · เล่นเมื่อ <t:${Math.floor(matchDate.getTime() / 1000)}:R>\n` +
-          `💀 ทีมฆ่ารวม **${totalKills}** คน`,
+        `${rankStyle.icon} ${E("pubg_map", "🗺️")} **${mapName}** · ${formatMode(mode, teamSize)} · เล่นเมื่อ <t:${Math.floor(matchDate.getTime() / 1000)}:R>
+` +
+          `${E("pubg_skull", "💀")} ทีมฆ่ารวม **${totalKills}** คน`,
       )
       .addFields(
         { name: "ฆ่า", value: `${stats.kills}`, inline: true },
         { name: "ช่วยฆ่า", value: `${stats.assists}`, inline: true },
-        {
-          name: "ดาเมจ",
-          value: `${Math.round(stats.damageDealt)}`,
-          inline: true,
-        },
-        {
-          name: "รอดชีวิต",
-          value: `${Math.floor(stats.timeSurvived / 60)} นาที`,
-          inline: true,
-        },
-        { name: "อันดับ", value: `#${stats.winPlace}`, inline: true },
-        { name: "​", value: "​", inline: true },
-        { name: "ทีม", value: teamText || "เล่นคนเดียว" },
-      )
+        { name: "ดาเมจ", value: `${Math.round(stats.damageDealt)}`, inline: true },
+        { name: "ล้มศัตรู", value: `${stats.DBNOs ?? 0}`, inline: true },
+        { name: "รอดชีวิต", value: `${Math.floor(stats.timeSurvived / 60)} นาที`, inline: true },
+        { name: "ระยะทาง", value: `${E("pubg_walk", "")} ${distanceKm.toFixed(1)} กม.`.trim(), inline: true },
+      );
+
+    if (highlights.length) embed.addFields({ name: "ไฮไลต์", value: highlights.join("　") });
+    embed
+      .addFields({ name: "ทีม  ·  ฆ่า · ดาเมจ", value: teamText || "เล่นคนเดียว" })
       .setFooter({ text: "PUBG Tracker" })
       .setTimestamp(matchDate);
 

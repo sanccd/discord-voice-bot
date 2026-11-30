@@ -8,6 +8,7 @@ const {
   relativeTime,
   humanCount,
 } = require("../utils/logEmbed");
+const { E } = require("../utils/emojis");
 
 // ระบบ Log ห้อง Voice: เข้า / ออก / ย้ายห้อง / ถูกเตะ
 module.exports = (client, CONFIG) => {
@@ -86,7 +87,7 @@ async function sendJoinLog(client, CONFIG, state) {
     color: LOG_COLORS.JOIN,
     title: "เข้าห้องเสียง",
   })
-    .setDescription(`${mention(user)} เข้าห้อง ${channelLabel(state.channel)}`)
+    .setDescription(`${E("log_join", "🟢")} ${mention(user)} เข้าห้อง ${channelLabel(state.channel)}`)
     .addFields(
       {
         name: "ในห้องตอนนี้",
@@ -119,7 +120,7 @@ async function sendLeaveLog(client, CONFIG, state, durationSeconds) {
     color: LOG_COLORS.LEAVE,
     title: "ออกจากห้องเสียง",
   })
-    .setDescription(`${mention(user)} ออกจาก ${channelLabel(state.channel)}`)
+    .setDescription(`${E("log_leave", "🔴")} ${mention(user)} ออกจาก ${channelLabel(state.channel)}`)
     .addFields(
       {
         name: "อยู่ในห้อง",
@@ -161,7 +162,7 @@ async function sendMoveLog(client, CONFIG, oldState, newState) {
     title: "ย้ายห้องเสียง",
   })
     .setDescription(
-      `${mention(user)} ย้ายจาก ${channelLabel(oldState.channel)} → ${channelLabel(newState.channel)}`,
+      `${E("log_move", "🔀")} ${mention(user)} ย้ายจาก ${channelLabel(oldState.channel)} → ${channelLabel(newState.channel)}`,
     )
     .addFields(
       {
@@ -197,7 +198,7 @@ async function sendVoiceKickLog(client, CONFIG, oldState, kickEntry) {
     title: "โดนเตะออกจากห้องเสียง",
   })
     .setDescription(
-      `${mention(user)} ถูกเตะออกจาก ${channelLabel(oldState.channel)} โดย ${mention(executor)}`,
+      `${E("log_vkick", "👢")} ${mention(user)} ถูกเตะออกจาก ${channelLabel(oldState.channel)} โดย ${mention(executor)}`,
     )
     .addFields(
       { name: "เหตุผล", value: kickEntry.reason || "ไม่ระบุ", inline: true },

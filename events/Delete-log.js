@@ -6,6 +6,7 @@ const {
   truncate,
 } = require("../utils/logEmbed");
 const { findMessageDeleter } = require("../services/messageDeleteDetector");
+const { E } = require("../utils/emojis");
 
 module.exports = (client, CONFIG) => {
   client.on("messageDelete", async (message) => {
@@ -46,7 +47,7 @@ module.exports = (client, CONFIG) => {
         title: "ลบข้อความ",
       })
         .setDescription(
-          `ข้อความของ ${mention(message.author)} ใน <#${message.channel.id}> ${who}`,
+          `${E("log_delete", "🗑️")} ข้อความของ ${mention(message.author)} ใน <#${message.channel.id}> ${who}`,
         )
         .addFields(
           { name: "ข้อความ", value: truncate(content) },
