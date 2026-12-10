@@ -12,6 +12,8 @@ const LOG_COLORS = {
   DELETE: 0xef4444, // แดง
   EDIT: 0x3b82f6, // ฟ้า
   POKE: 0x8b5cf6, // ม่วง
+  INVITE: 0xd4af37, // ทอง
+  MEMBER_JOIN: 0x22c55e, // เขียว
 };
 
 // "ชื่อเล่น · username" สำหรับบรรทัดบนสุดของกล่อง

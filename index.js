@@ -24,6 +24,7 @@ const client = new Client({
     GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildInvites,
     GatewayIntentBits.GuildModeration, // 🔨 จำเป็นสำหรับ guildBanAdd
     GatewayIntentBits.MessageContent,
   ],
@@ -37,6 +38,7 @@ require("./events/serverModeration")(client, CONFIG);
 require("./events/Delete-log")(client, CONFIG);
 require("./events/messageUpdate")(client, CONFIG);
 require("./events/uptimeAlerts")(client);
+require("./events/inviteLog")(client, CONFIG);
 
 // สถานะการเชื่อมต่อ (discord.js v14 เชื่อมต่อใหม่ให้เองอยู่แล้ว)
 client.on("shardDisconnect", (event) => {
