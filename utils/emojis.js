@@ -7,7 +7,10 @@ async function loadEmojis(client) {
   if (emojiCache.size) return;
   try {
     const emojis = await client.application.emojis.fetch();
-    for (const e of emojis.values()) emojiCache.set(e.name, `<:${e.name}:${e.id}>`);
+    for (const e of emojis.values()) {
+      // ตัวที่ขยับได้ต้องขึ้นต้นด้วย <a: ไม่งั้น Discord แสดงเป็นภาพนิ่ง
+      emojiCache.set(e.name, `<${e.animated ? "a" : ""}:${e.name}:${e.id}>`);
+    }
   } catch (error) {
     console.log("⚠️ โหลดไอคอนของบอทไม่ได้ ใช้ emoji ปกติแทน:", error.message);
   }

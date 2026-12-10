@@ -1,10 +1,12 @@
-// ระยะเวลาแบบภาษาไทย เช่น "1 ชม. 24 นาที 5 วินาที"
+// ระยะเวลาแบบภาษาไทย เช่น "2 วัน 1 ชม. 24 นาที 5 วินาที"
 function formatDurationThai(seconds) {
-  const hours = Math.floor(seconds / 3600);
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const secs = seconds % 60;
 
   const parts = [];
+  if (days > 0) parts.push(`${days} วัน`);
   if (hours > 0) parts.push(`${hours} ชม.`);
   if (minutes > 0) parts.push(`${minutes} นาที`);
   if (secs > 0 || parts.length === 0) parts.push(`${secs} วินาที`);
