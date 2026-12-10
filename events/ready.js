@@ -14,6 +14,7 @@ const {
 } = require("../services/valorantTracker");
 const valCommand = require("../commands/val");
 const { loadEmojis } = require("../utils/emojis");
+const { announceStartup } = require("../services/botStatus");
 const {
   initMessageDeleteBaseline,
 } = require("../services/messageDeleteDetector");
@@ -33,6 +34,9 @@ module.exports = (client) => {
 
     // 🎨 โหลดไอคอน 3D ของบอทก่อน ให้กล่อง log ทุกอันใช้ได้
     await loadEmojis(client);
+
+    // 📡 แจ้งใน #bot-status ว่าบอทเริ่มทำงานแล้ว
+    announceStartup(client);
 
     const guilds = client.guilds.cache;
 
